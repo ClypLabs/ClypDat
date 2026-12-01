@@ -417,6 +417,9 @@ public sealed partial class MainWindow : Window
         _updateCheckTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(5) };
         _updateCheckTimer.Tick += async (_, _) => await CheckForUpdatesAsync();
         NightlyBuild.Changed += report => Dispatcher.UIThread.Post(() => OnNightlyChanged(report));
+        NightlyHeaderButton.CheckRequested += () => _ = CheckNightlyFromHeaderAsync();
+        NightlyHeaderButton.ShowRequested += ShowNightlyDialog;
+        NightlyHeaderButton.RestartRequested += () => _ = RestartIntoNightlyAsync();
         Activated += (_, _) => StartStartupDialogsAfterUserActivation();
         Opened += (_, _) =>
         {
@@ -8939,43 +8942,84 @@ public sealed partial class MainWindow : Window
             await ShowUpdateDialogAsync(CreateUpdateDialog(update));
     }
 
-    private async Task RefreshNightlyAsync(UpdateCheckPresentation presentation)
+    private async Task RefreshNightlyAsync(UpdateCheckPresentation presentation, bool fromHeader = false)
     {
         if (ViewModel is null) return;
-        if (NightlyBuild.ReadyCommit is not null) ViewModel.HasAvailableUpdate = true;
-        var automatic = presentation == UpdateCheckPresentation.BadgeOnly;
-        if (automatic && DateTime.UtcNow - _nightlyCheckedUtc < NightlyBuild.CheckEvery) return;
-        _nightlyCheckedUtc = DateTime.UtcNow;
-        var update = await NightlyBuild.CheckAsync();
-        if (update is null)
+        try
         {
-            if (!automatic)
-                await ShowMessageAsync("Nightly is up to date", "This is the newest Nightly. ClypDat looks again every 10 minutes.");
-            return;
-        }
-        NightlyBuild.LastFound = update;
-        if (string.Equals(update.Commit, NightlyBuild.ReadyCommit, StringComparison.OrdinalIgnoreCase))
-        {
+            if (NightlyBuild.ReadyCommit is not null) ViewModel.HasAvailableUpdate = true;
+            var automatic = presentation == UpdateCheckPresentation.BadgeOnly;
+            // The header button already shows what a check found, so only a
+            // check from Settings opens the dialog.
+            var showDialog = !automatic && !fromHeader;
+            if (automatic && DateTime.UtcNow - _nightlyCheckedUtc < NightlyBuild.CheckEvery) return;
+            _nightlyCheckedUtc = DateTime.UtcNow;
+            var update = await NightlyBuild.CheckAsync();
+            if (update is null)
+            {
+                if (!automatic)
+                    await ShowMessageAsync("Nightly is up to date", "This is the newest Nightly. ClypDat looks again every 10 minutes.");
+                return;
+            }
+            NightlyBuild.LastFound = update;
+            if (string.Equals(update.Commit, NightlyBuild.ReadyCommit, StringComparison.OrdinalIgnoreCase))
+            {
+                ViewModel.HasAvailableUpdate = true;
+                if (showDialog) ShowNightlyDialog();
+                return;
+            }
+            if (NightlyBuild.IsRunning)
+            {
+                if (showDialog) ShowNightlyDialog();
+                return;
+            }
+            if ((automatic || fromHeader) && ViewModel.NightlyAutoBuild)
+            {
+                NightlyBuild.Start(update.Commit);
+                return;
+            }
             ViewModel.HasAvailableUpdate = true;
-            if (!automatic) ShowNightlyDialog();
-            return;
+            if (showDialog) ShowNightlyDialog();
         }
-        if (NightlyBuild.IsRunning)
+        finally
         {
-            if (!automatic) ShowNightlyDialog();
-            return;
+            UpdateNightlyHeaderButton();
         }
-        if (automatic && ViewModel.NightlyAutoBuild)
+    }
+
+    private bool _nightlyHeaderChecking;
+
+    private async Task CheckNightlyFromHeaderAsync()
+    {
+        if (_nightlyHeaderChecking) return;
+        _nightlyHeaderChecking = true;
+        UpdateNightlyHeaderButton();
+        try { await RefreshNightlyAsync(UpdateCheckPresentation.Dialog, fromHeader: true); }
+        catch (Exception error) { AppLog.Error("Nightly: header check failed", error); }
+        finally
         {
-            NightlyBuild.Start(update.Commit);
-            return;
+            _nightlyHeaderChecking = false;
+            UpdateNightlyHeaderButton();
         }
-        ViewModel.HasAvailableUpdate = true;
-        if (!automatic) ShowNightlyDialog();
+    }
+
+    private void UpdateNightlyHeaderButton()
+    {
+        if (ViewModel is null) return;
+        var running = NightlyBuild.IsRunning;
+        var report = NightlyBuild.Last;
+        NightlyHeaderButton.IsVisible = ViewModel.IsNightlyChannel || running;
+        var state = running ? NightlyButtonState.Building
+            : NightlyBuild.ReadyCommit is not null ? NightlyButtonState.Ready
+            : _nightlyHeaderChecking ? NightlyButtonState.Checking
+            : ViewModel.HasAvailableUpdate && NightlyBuild.LastFound is not null ? NightlyButtonState.Available
+            : NightlyButtonState.Idle;
+        NightlyHeaderButton.Update(state, report is { Running: true } ? NightlyDialog.Progress(report) : 0);
     }
 
     private void OnNightlyChanged(NightlyReport report)
     {
+        UpdateNightlyHeaderButton();
         if (ViewModel is null || report.Running || !report.Finished || report.Error is not null) return;
         if (NightlyBuild.ReadyCommit is null) return;
         if (_nightlyInstallWhenDone)
@@ -8985,6 +9029,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         ViewModel.HasAvailableUpdate = true;
+        UpdateNightlyHeaderButton();
     }
 
     internal void ShowNightlyDialog()
@@ -9028,6 +9073,7 @@ public sealed partial class MainWindow : Window
         _nightlyInstallWhenDone = false;
         ViewModel.SetUpdateChannel(false);
         ViewModel.HasAvailableUpdate = false;
+        UpdateNightlyHeaderButton();
         if (NightlyBuild.IsNightlyBuild) await RefreshUpdateAvailabilityAsync(UpdateCheckPresentation.Dialog);
     }
 
@@ -9038,6 +9084,7 @@ public sealed partial class MainWindow : Window
         SetAvailableUpdate(null);
         _nightlyInstallWhenDone = !NightlyBuild.IsNightlyBuild;
         NightlyBuild.Start();
+        UpdateNightlyHeaderButton();
         return Task.CompletedTask;
     }
 

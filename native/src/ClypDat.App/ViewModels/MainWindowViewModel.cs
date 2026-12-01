@@ -1735,7 +1735,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
     }
 
-    public bool ShowHeaderUpdateButton => HasAvailableUpdate;
+    // Nightly has its own header button that shows build progress.
+    public bool ShowHeaderUpdateButton => HasAvailableUpdate && !IsNightlyChannel;
 
     // Dot on the header's Notice Board bell: something new, or a critical notice
     // not yet acknowledged.
@@ -4079,6 +4080,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     public void RefreshUpdateChannel()
     {
         OnPropertyChanged(nameof(IsNightlyChannel));
+        OnPropertyChanged(nameof(ShowHeaderUpdateButton));
         OnPropertyChanged(nameof(UpdateChannelIndex));
         OnPropertyChanged(nameof(AppVersionDisplay));
     }
