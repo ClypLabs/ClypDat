@@ -64,7 +64,20 @@ internal sealed class SpotifyPlaybackHistory
                 JsonSerializer.Serialize(stream, new Journal(_boot, _entries.ToArray(), new(_pins)));
                 stream.Flush(flushToDisk: true);
             }
-            File.Move(_path + ".tmp", _path, true);
+            // Antivirus and the indexer briefly hold a just-written file, which
+            // turns the overwrite into a transient access-denied.
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Move(_path + ".tmp", _path, true);
+                    break;
+                }
+                catch (Exception error) when (attempt < 4 && error is IOException or UnauthorizedAccessException)
+                {
+                    Thread.Sleep(50 * attempt);
+                }
+            }
         }
         catch (Exception error) { AppLog.Error("Spotify history persistence failed.", error); }
     }
