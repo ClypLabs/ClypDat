@@ -64,6 +64,12 @@ public static class MemoryTrimmer
     // set: nothing evicts pages any more, so working set is no longer the
     // number that says whether the process is actually holding memory.
     private const long TrimThresholdBytes = 250L * 1024 * 1024;
+    // A tray-resident app sits above the threshold permanently, so the idle
+    // pass used to run a blocking, compacting collection every three minutes
+    // for days and reclaim the same ~100MB of short-lived garbage each time.
+    // Repeat it only once the process has actually grown past its last floor.
+    private const long IdleRegrowthBytes = 192L * 1024 * 1024;
+    private static long _settledPrivateBytes;
     // IsReplayRecording flips on the view model; the replay ring returns its
     // packets in StopAsync. Those are not ordered against each other, and a
     // collection that runs while the ring is still rooted reclaims nothing.
@@ -108,7 +114,7 @@ public static class MemoryTrimmer
                 {
                     nextPeriodicCheckUtc = now + CheckInterval;
                     using var process = Process.GetCurrentProcess();
-                    if (process.PrivateMemorySize64 >= TrimThresholdBytes)
+                    if (ShouldRequestIdleTrim(process.PrivateMemorySize64, Volatile.Read(ref _settledPrivateBytes)))
                     {
                         RequestTrim(EditorOpen ? "idle (editor open)" : "idle");
                     }
@@ -136,6 +142,10 @@ public static class MemoryTrimmer
             }
         }
     }
+
+    internal static bool ShouldRequestIdleTrim(long privateBytes, long settledPrivateBytes) =>
+        privateBytes >= TrimThresholdBytes &&
+        (settledPrivateBytes <= 0 || privateBytes - settledPrivateBytes >= IdleRegrowthBytes);
 
     // Also called directly at the points where a large, known-finished
     // allocation burst just ended (closing the editor, finishing a clip save),
@@ -260,6 +270,7 @@ public static class MemoryTrimmer
             }
 
             using var settled = Process.GetCurrentProcess();
+            if (!deferred) Volatile.Write(ref _settledPrivateBytes, settled.PrivateMemorySize64);
             // On the deferred path the collection is non-blocking, so it has not
             // run yet at this point - a before/after heap size there prints the
             // same number twice and reads as "the trim reclaimed nothing".

@@ -40,4 +40,15 @@ public sealed class MemoryTrimmerSchedulingTests
         Assert.Equal(lastCompactingTrim.AddMinutes(3),
             MemoryTrimmer.GetNextEligibleTrimUtc(deferred, lastDeferredTrim, lastCompactingTrim));
     }
+
+    [Theory]
+    [InlineData(1270, 1170, false)]
+    [InlineData(1400, 1170, true)]
+    [InlineData(600, 0, true)]
+    [InlineData(200, 0, false)]
+    public void IdleTrimRepeatsOnlyAfterRealRegrowth(long privateMb, long settledMb, bool expected)
+    {
+        const long Mb = 1024 * 1024;
+        Assert.Equal(expected, MemoryTrimmer.ShouldRequestIdleTrim(privateMb * Mb, settledMb * Mb));
+    }
 }
