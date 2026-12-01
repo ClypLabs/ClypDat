@@ -151,7 +151,27 @@ public sealed partial class MainWindow
         // Closing to tray is a navigation reset, not a suspended
         // editor. Reopening ClypDat must always return to Library.
         ViewModel?.CloseEditor();
+        _clipHoverPreview.Stop("hidden to tray");
         Hide();
         ShowInTaskbar = false;
+        if (_playback is { LoadedPath: { } loaded } playback) _ = ReleaseEditorMediaWhileHiddenAsync(playback, loaded);
+    }
+
+    // The reused session kept the last clip's demuxer, decoder threads and
+    // audio readers for as long as the app sat in the tray: measured +650MB
+    // private, +55 threads and +1000 handles held for days.
+    private async Task ReleaseEditorMediaWhileHiddenAsync(PlaybackSession playback, string path)
+    {
+        try
+        {
+            await AwaitEditorHoverStopAsync();
+            if (IsVisible || !ReferenceEquals(_playback, playback)) return;
+            await playback.UnloadMediaAsync(path);
+            MemoryTrimmer.RequestTrim("hidden to tray");
+        }
+        catch (Exception error)
+        {
+            AppLog.Error("Releasing editor media after hiding to tray failed.", error);
+        }
     }
 }
