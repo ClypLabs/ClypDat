@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using ClypDat.App.Services;
@@ -20,7 +21,9 @@ public sealed class HelpSupportViewTests
     {
         AvaloniaTestThread.Run(() =>
         {
-            var view = new HelpSupportView();
+            // Windows clamps a window to the screen, and CI screens are narrower
+            // than the widest case; sizing the view keeps the layout width exact.
+            var view = new HelpSupportView { Width = width, HorizontalAlignment = HorizontalAlignment.Left };
             var window = new Window
             {
                 Content = view, Width = width, Height = 700, ShowActivated = false,
