@@ -1,10 +1,10 @@
 [CmdletBinding()]
-param()
+param([string] $GlobalJsonPath)
 
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$globalJsonPath = Join-Path $repoRoot 'global.json'
+$globalJsonPath = if ($GlobalJsonPath) { $GlobalJsonPath } else { Join-Path $repoRoot 'global.json' }
 $globalJson = Get-Content -Raw $globalJsonPath | ConvertFrom-Json
 $sdkVersion = $globalJson.sdk.version
 $installDirectory = Join-Path $repoRoot '.dotnet'

@@ -10,6 +10,9 @@ $actualCommit = git -C $avaloniaRoot rev-parse HEAD
 if ($LASTEXITCODE -ne 0 -or $actualCommit.Trim() -cne $commit) { throw 'Avalonia checkout does not match the stable pin.' }
 & (Join-Path $repoRoot 'dotnet.ps1') --info
 if ($LASTEXITCODE -ne 0) { throw 'Could not bootstrap the pinned .NET SDK.' }
+# The Avalonia build runs dnx inside the fork, which resolves the fork's own
+# global.json SDK; install it beside the app SDK so that lookup succeeds.
+& (Join-Path $PSScriptRoot 'Ensure-DotNet.ps1') -GlobalJsonPath (Join-Path $avaloniaRoot 'global.json') | Out-Null
 git -C $avaloniaRoot submodule update --init --recursive
 if ($LASTEXITCODE -ne 0) { throw 'Could not initialize pinned Avalonia submodules.' }
 # Build only the pinned package feed. Never install, launch, or stop ClypDat.

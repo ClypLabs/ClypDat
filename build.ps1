@@ -692,11 +692,15 @@ function Ensure-StableAvaloniaPackages {
             if ($msbuildExecutable -ne $dotnetExecutable) {
                 Write-Host "Using MSBuild executable $msbuildExecutable for Avalonia package tasks."
             }
+            # The fork runs dnx under its own global.json SDK; resolve it from the repo-local install.
+            & (Join-Path $repoRoot 'eng\Ensure-DotNet.ps1') -GlobalJsonPath (Join-Path $worktreeRoot 'global.json') | Out-Null
             $previousDotNetHostPath = $env:DOTNET_HOST_PATH
             $previousDotNetRoot = $env:DOTNET_ROOT
             $env:DOTNET_HOST_PATH = $dotnetExecutable
             # Else MSBuild.exe's apphost uses the machine-wide runtime, which may be older.
             $env:DOTNET_ROOT = Split-Path $dotnetExecutable -Parent
+            $previousPath = $env:PATH
+            $env:PATH = "$($env:DOTNET_ROOT);$previousPath"
             try {
                 $packageBuildExitCode = Invoke-AvaloniaBuild -FilePath $msbuildExecutable -Arguments @(
                     $packageProject, '/t:Pack', "/p:ClypDatPackageVersion=$stableVersion",
@@ -706,6 +710,7 @@ function Ensure-StableAvaloniaPackages {
             finally {
                 $env:DOTNET_HOST_PATH = $previousDotNetHostPath
                 $env:DOTNET_ROOT = $previousDotNetRoot
+                $env:PATH = $previousPath
             }
             if ($packageBuildExitCode -ne 0) {
                 throw "Avalonia package build failed with exit code $packageBuildExitCode."
