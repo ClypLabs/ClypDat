@@ -17,6 +17,7 @@ public sealed class SteamGameLibrary
     private volatile SteamClassificationSnapshot _snapshot = SteamClassificationSnapshot.Empty;
     private Task? _refreshTask;
     private DateTime _nextRefreshUtc = DateTime.MinValue;
+    private string? _indexedFingerprint;
 
     public SteamGameLibrary() : this(() => Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath", null) as string) { }
     internal SteamGameLibrary(Func<string?> steamPath, Action? beforeIndexBuild = null)
@@ -40,6 +41,7 @@ public sealed class SteamGameLibrary
             if (_refreshTask is { IsCompleted: false }) return _refreshTask;
             if (!force && DateTime.UtcNow < _nextRefreshUtc) return Task.CompletedTask;
             _nextRefreshUtc = DateTime.UtcNow.AddMinutes(5);
+            var forced = force;
             return _refreshTask = Task.Run(() =>
             {
                 try
@@ -49,13 +51,21 @@ public sealed class SteamGameLibrary
                     var previous = _snapshot;
                     var metadataPath = Path.Combine(root, "appcache", "appinfo.vdf");
                     var metadataStamp = File.GetLastWriteTimeUtc(metadataPath);
+                    // The periodic refresh used to walk every installed game's
+                    // folders every five minutes for the app's whole lifetime.
+                    var fingerprint = Fingerprint(root, metadataStamp);
+                    if (!forced && fingerprint == _indexedFingerprint) return;
                     System.Collections.Frozen.FrozenDictionary<int, SteamAppKind> kinds;
                     var hasMetadata = false;
                     try { kinds = SteamAppInfoReader.Read(metadataPath); hasMetadata = true; }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
                     {
                         AppLog.Debug($"Steam classification read failed: {error.Message}");
-                        if (previous.HasMetadata) return; // retain the entire last valid snapshot
+                        if (previous.HasMetadata)
+                        {
+                            _indexedFingerprint = fingerprint;
+                            return; // retain the entire last valid snapshot
+                        }
                         kinds = previous.Kinds;
                     }
                     var installs = LoadInstalls(root);
@@ -69,6 +79,7 @@ public sealed class SteamGameLibrary
                         return; // metadata changed during the directory walk; retry next tick
                     }
                     var next = new SteamClassificationSnapshot(installs, kinds, names, hasMetadata);
+                    _indexedFingerprint = fingerprint;
                     if (previous.EquivalentTo(next)) return;
                     _snapshot = next;
                     Changed?.Invoke();
@@ -149,6 +160,39 @@ public sealed class SteamGameLibrary
                 catch (UnauthorizedAccessException) { }
             }
         }
+    }
+
+    private static string Fingerprint(string steamPath, DateTime metadataStamp)
+    {
+        var builder = new StringBuilder();
+        builder.Append(metadataStamp.Ticks);
+        var libraries = new SortedSet<string>(StringComparer.OrdinalIgnoreCase) { steamPath };
+        var libraryFile = Path.Combine(steamPath, "steamapps", "libraryfolders.vdf");
+        builder.Append('|').Append(File.GetLastWriteTimeUtc(libraryFile).Ticks);
+        try
+        {
+            if (File.Exists(libraryFile))
+            {
+                foreach (Match match in VdfPath.Matches(File.ReadAllText(libraryFile)))
+                    libraries.Add(match.Groups["path"].Value.Replace("\\\\", "\\"));
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+
+        foreach (var library in libraries)
+        {
+            var steamApps = Path.Combine(library, "steamapps");
+            builder.Append('|').Append(library);
+            try
+            {
+                if (!Directory.Exists(steamApps)) continue;
+                foreach (var manifest in Directory.EnumerateFiles(steamApps, "appmanifest_*.acf").Order(StringComparer.OrdinalIgnoreCase))
+                    builder.Append('|').Append(Path.GetFileName(manifest)).Append(':').Append(File.GetLastWriteTimeUtc(manifest).Ticks);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+
+        return builder.ToString();
     }
 
     private static IReadOnlyList<SteamGameInstall> LoadInstalls(string steamPath)
