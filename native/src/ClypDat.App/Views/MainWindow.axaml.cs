@@ -1240,6 +1240,40 @@ public sealed partial class MainWindow : Window
         });
     }
 
+    private EditorHoverWarmup[] CancelEditorHoverWarmupsFor(string path)
+    {
+        var warmups = new[] { _editorHoverWarmup, _claimedEditorHoverWarmup, _adoptingEditorHoverWarmup }
+            .Where(w => w is not null && string.Equals(w.Path, path, StringComparison.OrdinalIgnoreCase)).ToArray();
+        foreach (var warmup in warmups) CancelEditorHoverWarmup(warmup);
+        if (warmups.Contains(_editorHoverWarmup)) _editorHoverWarmup = null;
+        if (warmups.Contains(_claimedEditorHoverWarmup)) _claimedEditorHoverWarmup = null;
+        if (warmups.Contains(_adoptingEditorHoverWarmup)) _adoptingEditorHoverWarmup = null;
+        return warmups!;
+    }
+
+    private async Task UnloadEditorSessionsAsync(string path, IEnumerable<EditorHoverWarmup> warmups)
+    {
+        var playback = _playback;
+        await AwaitEditorHoverStopAsync();
+        var sessions = warmups.Select(w => w.Session).Append(string.Equals(playback?.LoadedPath, path, StringComparison.OrdinalIgnoreCase) ? playback : null)
+            .Where(session => session is not null).Distinct().ToArray();
+        foreach (var session in sessions) await session!.UnloadMediaAsync(path);
+    }
+
+    // A hover warm-up, or an editor closed earlier, leaves the clip loaded in
+    // the reused session, and libvlc opens it without FILE_SHARE_DELETE, so a
+    // Library delete of that clip failed with a sharing violation.
+    private async Task ReleaseClipsFromEditorAsync(IEnumerable<string> paths)
+    {
+        foreach (var path in paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray())
+        {
+            if (ViewModel is { IsEditorVisible: true } model &&
+                string.Equals(model.SelectedVideoPath, path, StringComparison.OrdinalIgnoreCase)) continue;
+            var warmups = CancelEditorHoverWarmupsFor(path);
+            await UnloadEditorSessionsAsync(path, warmups);
+        }
+    }
+
     private async Task ProcessSavedClipAsync(string path, string? saveId = null, bool retry = false)
     {
         if (ViewModel is not { } model) return;
@@ -1254,20 +1288,12 @@ public sealed partial class MainWindow : Window
             restoreEditor = model.IsEditorVisible && string.Equals(model.SelectedVideoPath, path, StringComparison.OrdinalIgnoreCase);
             position = model.CurrentTime;
             resume = model.IsPlaying;
-            var warmups = new[] { _editorHoverWarmup, _claimedEditorHoverWarmup, _adoptingEditorHoverWarmup }
-                .Where(w => w is not null && string.Equals(w.Path, path, StringComparison.OrdinalIgnoreCase)).ToArray();
-            foreach (var warmup in warmups) CancelEditorHoverWarmup(warmup);
-            if (warmups.Contains(_editorHoverWarmup)) _editorHoverWarmup = null;
-            if (warmups.Contains(_claimedEditorHoverWarmup)) _claimedEditorHoverWarmup = null;
-            if (warmups.Contains(_adoptingEditorHoverWarmup)) _adoptingEditorHoverWarmup = null;
+            var warmups = CancelEditorHoverWarmupsFor(path);
             if (restoreEditor) StopEditorPlayback(stopMode: PlaybackStopMode.Background);
             await _clipHoverPreview.StopAsync("Spotify overlay");
             // A load that started before the reservation must finish before unload.
             await SpotifyProcessingPaths.DrainAsync(path, CancellationToken.None);
-            await AwaitEditorHoverStopAsync();
-            var sessions = warmups.Select(w => w!.Session).Append(string.Equals(_playback?.LoadedPath, path, StringComparison.OrdinalIgnoreCase) ? _playback : null)
-                .Where(session => session is not null).Distinct().ToArray();
-            foreach (var session in sessions) await session!.UnloadMediaAsync(path);
+            await UnloadEditorSessionsAsync(path, warmups);
         }, retry);
         if (restoreEditor && model.IsEditorVisible && string.Equals(model.SelectedVideoPath, path, StringComparison.OrdinalIgnoreCase))
         {
@@ -4122,6 +4148,8 @@ public sealed partial class MainWindow : Window
         var selected = ChosenNewClips();
         if (!await ConfirmDeleteAsync(selected.Select(entry => entry.Clip).ToArray())) return;
 
+        _clipHoverPreview.Stop("new clips deleted");
+        await ReleaseClipsFromEditorAsync(selected.Select(entry => entry.Path));
         foreach (var entry in selected)
         {
             _sessionNewClipPaths.RemoveAll(path => string.Equals(path, entry.Path, StringComparison.OrdinalIgnoreCase));
@@ -5613,6 +5641,7 @@ public sealed partial class MainWindow : Window
         try
         {
             _clipHoverPreview.Stop("clip deleted");
+            await ReleaseClipsFromEditorAsync([clip.Path]);
             await ViewModel.DeleteClipAsync(clip);
         }
         catch (Exception error)
@@ -5923,6 +5952,7 @@ public sealed partial class MainWindow : Window
         try
         {
             _clipHoverPreview.Stop("selected clips deleted");
+            await ReleaseClipsFromEditorAsync(selected.Select(clip => clip.Path));
             await ViewModel.DeleteSelectedAsync();
         }
         catch (Exception error)
