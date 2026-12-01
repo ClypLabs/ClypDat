@@ -53,6 +53,15 @@ public static class GameIconService
     // the cost of it to a File.Exists.
     private static readonly TimeSpan NegativeCacheRetryAfter = TimeSpan.FromDays(1);
 
+    // Writing the PNG in place let a Library load open it half-written and
+    // fail with a sharing violation; readers only ever see a complete file.
+    private static void SaveCachedIcon(Bitmap bitmap, string path)
+    {
+        var temporary = path + ".tmp";
+        bitmap.Save(temporary, PngBitmapEncoderOptions.Default);
+        File.Move(temporary, path, overwrite: true);
+    }
+
     private static string CachePathFor(string displayName) => Path.Combine(CacheFolder, $"{SafeFileName(displayName)}.png");
     private static string CuratedSourcePathFor(string displayName) => Path.Combine(CacheFolder, $"{SafeFileName(displayName)}.source");
     private static string NegativeMarkerPathFor(string displayName) => Path.Combine(CacheFolder, $"{SafeFileName(displayName)}.miss");
@@ -191,7 +200,7 @@ public static class GameIconService
                         using var curatedStream = new MemoryStream(curatedBytes);
                         using var curatedBitmap = new Bitmap(curatedStream);
                         Directory.CreateDirectory(CacheFolder);
-                        curatedBitmap.Save(CachePathFor(displayName), PngBitmapEncoderOptions.Default);
+                        SaveCachedIcon(curatedBitmap, CachePathFor(displayName));
                         File.WriteAllText(sourcePath, curatedUrl);
                         AppLog.Info($"Curated game icon refreshed for '{displayName}' from {curatedUrl}.");
                         succeeded = true;
@@ -236,7 +245,7 @@ public static class GameIconService
                     Directory.CreateDirectory(CacheFolder);
                     using (installedIcon)
                     {
-                        installedIcon.Save(cachePath, PngBitmapEncoderOptions.Default);
+                        SaveCachedIcon(installedIcon, cachePath);
                     }
 
                     AppLog.Info($"Game icon taken from installed game for '{displayName}': {installedExecutable}.");
@@ -269,7 +278,7 @@ public static class GameIconService
             using var bitmap = new Bitmap(stream);
 
             Directory.CreateDirectory(CacheFolder);
-            bitmap.Save(CachePathFor(displayName), PngBitmapEncoderOptions.Default);
+            SaveCachedIcon(bitmap, CachePathFor(displayName));
             AppLog.Info($"Game icon fetched for '{displayName}' from {url}.");
             succeeded = true;
             return true;
@@ -410,7 +419,7 @@ public static class GameIconService
 
             using var icon = new Bitmap(iconPath);
             Directory.CreateDirectory(CacheFolder);
-            icon.Save(CachePathFor(displayName), PngBitmapEncoderOptions.Default);
+            SaveCachedIcon(icon, CachePathFor(displayName));
             AppLog.Info($"Game icon copied from Steam library cache for '{displayName}'.");
             return true;
         }
@@ -683,7 +692,7 @@ public static class GameIconService
             Directory.CreateDirectory(CacheFolder);
             using (bitmap)
             {
-                bitmap.Save(cachePath, PngBitmapEncoderOptions.Default);
+                SaveCachedIcon(bitmap, cachePath);
             }
 
             AppLog.Info($"Game icon cached for '{displayName}' from {exePath}.");
