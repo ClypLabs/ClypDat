@@ -8967,7 +8967,7 @@ public sealed partial class MainWindow : Window
         }
         if (automatic && ViewModel.NightlyAutoBuild)
         {
-            NightlyBuild.Start();
+            NightlyBuild.Start(update.Commit);
             return;
         }
         ViewModel.HasAvailableUpdate = true;

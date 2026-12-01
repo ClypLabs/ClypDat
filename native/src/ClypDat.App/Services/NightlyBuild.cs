@@ -70,6 +70,19 @@ public static class NightlyBuild
 
     public static bool IsNightlyBuild => Commit is not null;
 
+    // Local builds embed their checkout's commit too, so they can be compared
+    // with the latest Nightly instead of always reading as out of date.
+    internal static string? SourceCommit { get; } = Commit ?? SourceCommitFrom(
+        Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
+
+    internal static string? SourceCommitFrom(string? informationalVersion)
+    {
+        var plus = informationalVersion?.LastIndexOf('+') ?? -1;
+        if (plus < 0) return null;
+        var commit = informationalVersion![(plus + 1)..].Trim();
+        return IsCommit(commit) ? commit : null;
+    }
+
     public static bool ChannelIsNightly { get; set; }
 
     public static bool ReturningToStable => IsNightlyBuild && !ChannelIsNightly;
@@ -107,7 +120,7 @@ public static class NightlyBuild
         }
     }
 
-    public static bool Start()
+    public static bool Start(string? commit = null)
     {
         CancellationToken token;
         lock (Gate)
@@ -118,7 +131,7 @@ public static class NightlyBuild
         }
         var thread = new Thread(() =>
         {
-            try { new Run(token).Execute(); }
+            try { new Run(token, commit is not null && IsCommit(commit) ? commit : null).Execute(); }
             finally
             {
                 lock (Gate)
@@ -188,9 +201,12 @@ public static class NightlyBuild
     {
         using var client = Client();
         var latest = await LatestCommitAsync(client, cancellationToken);
-        if (latest is null || string.Equals(latest, Commit, StringComparison.OrdinalIgnoreCase)) return null;
-        var changes = Commit is null ? [] : await ChangesAsync(client, Commit, latest, cancellationToken);
-        return new NightlyUpdate(latest, changes);
+        var current = SourceCommit;
+        if (latest is null || string.Equals(latest, current, StringComparison.OrdinalIgnoreCase)) return null;
+        if (current is null) return new NightlyUpdate(latest, []);
+        var comparison = await CompareAsync(client, current, latest, cancellationToken);
+        if (comparison is { Available: false }) return null;
+        return new NightlyUpdate(latest, comparison?.Changes ?? []);
     }
 
     private static async Task<string?> LatestCommitAsync(HttpClient client, CancellationToken cancellationToken)
@@ -199,6 +215,7 @@ public static class NightlyBuild
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{Owner}/{Repository}/commits/{Branch}");
             request.Headers.Accept.ParseAdd("application/vnd.github.sha");
+            request.Headers.CacheControl = new System.Net.Http.Headers.CacheControlHeaderValue { NoCache = true };
             using var response = await client.SendAsync(request, cancellationToken);
             if (response.IsSuccessStatusCode)
             {
@@ -223,20 +240,29 @@ public static class NightlyBuild
         }
     }
 
-    private static async Task<IReadOnlyList<NightlyChange>> ChangesAsync(HttpClient client, string current, string latest, CancellationToken cancellationToken)
+    private sealed record Comparison(bool Available, IReadOnlyList<NightlyChange> Changes);
+
+    // Null when GitHub cannot compare the two, which still offers the update.
+    private static async Task<Comparison?> CompareAsync(HttpClient client, string current, string latest, CancellationToken cancellationToken)
     {
         try
         {
             var json = await client.GetStringAsync($"https://api.github.com/repos/{Owner}/{Repository}/compare/{current}...{latest}", cancellationToken);
             using var document = JsonDocument.Parse(json);
-            return ParseChanges(document.RootElement);
+            return new Comparison(IsNewer(document.RootElement), ParseChanges(document.RootElement));
         }
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or JsonException && !cancellationToken.IsCancellationRequested)
         {
             AppLog.Info($"Nightly: change list unavailable ({error.GetType().Name}).");
-            return [];
+            return null;
         }
     }
+
+    // A build already ahead of master (a local build with unpushed commits)
+    // was offered master as an "update" that would have taken code away.
+    internal static bool IsNewer(JsonElement comparison) =>
+        !comparison.TryGetProperty("status", out var status) ||
+        status.GetString() is not ("identical" or "behind");
 
     internal static IReadOnlyList<NightlyChange> ParseChanges(JsonElement comparison)
     {
@@ -278,7 +304,7 @@ public static class NightlyBuild
     }
 
 
-    private sealed class Run(CancellationToken token)
+    private sealed class Run(CancellationToken token, string? requestedCommit)
     {
         private readonly List<NightlyStep> _steps =
         [
@@ -433,7 +459,21 @@ public static class NightlyBuild
             Set("source", NightlyStepState.Running);
             Directory.CreateDirectory(SourceRoot);
             CloneOrFetch(git, AppSource, AppRemote, AppRemoteFallback, Branch);
-            RunTool(git, ["checkout", "--force", "--detach", "FETCH_HEAD"], AppSource, "source", null);
+            // Build the commit the check found, not whatever master moved to since.
+            var target = "FETCH_HEAD";
+            if (requestedCommit is not null)
+            {
+                try
+                {
+                    RunTool(git, ["cat-file", "-e", requestedCommit + "^{commit}"], AppSource, "source", null);
+                    target = requestedCommit;
+                }
+                catch (InvalidOperationException) when (!token.IsCancellationRequested)
+                {
+                    Write($"{requestedCommit} is not on {Branch}; building its tip instead.");
+                }
+            }
+            RunTool(git, ["checkout", "--force", "--detach", target], AppSource, "source", null);
             RunTool(git, ["clean", "-ffdq", "-e", ".dotnet"], AppSource, "source", null);
             var commit = Capture(git, ["rev-parse", "HEAD"], AppSource);
             if (!IsCommit(commit)) throw new InvalidOperationException("The downloaded source has no commit.");

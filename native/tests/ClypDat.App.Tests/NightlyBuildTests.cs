@@ -32,4 +32,22 @@ public sealed class NightlyBuildTests
         var changes = NightlyBuild.ParseChanges(document.RootElement);
         Assert.Equal(["Second", "First"], changes.Select(change => change.Text));
     }
+
+    [Theory]
+    [InlineData("ahead", true)]
+    [InlineData("diverged", true)]
+    [InlineData("behind", false)]
+    [InlineData("identical", false)]
+    public void OnlyNewerCodeIsAnUpdate(string status, bool newer)
+    {
+        using var document = JsonDocument.Parse($$"""{"status":"{{status}}","commits":[]}""");
+        Assert.Equal(newer, NightlyBuild.IsNewer(document.RootElement));
+    }
+
+    [Theory]
+    [InlineData("2.3.0+0123456789abcdef0123456789abcdef01234567", "0123456789abcdef0123456789abcdef01234567")]
+    [InlineData("2.3.0", null)]
+    [InlineData("2.3.0+local", null)]
+    public void SourceCommitComesFromTheInformationalVersion(string version, string? commit) =>
+        Assert.Equal(commit, NightlyBuild.SourceCommitFrom(version));
 }
