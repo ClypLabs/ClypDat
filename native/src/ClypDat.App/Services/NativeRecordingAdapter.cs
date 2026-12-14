@@ -31,6 +31,7 @@ internal sealed class NativeRecordingAdapter : IReplayBuffer, IReplayCaptureDiag
     private bool _recording;
     private volatile bool _lastFrozen;
     private string _fullSessionPath = "";
+    private long _loggedFullSessionGaps;
     private readonly HashSet<long> _closedSessions = [];
     private readonly HashSet<string> _publishedSessions = new(StringComparer.OrdinalIgnoreCase);
     public NativeRecordingAdapter(Func<ReplayBufferConfig> configuration) => _configuration = configuration;
@@ -63,12 +64,14 @@ internal sealed class NativeRecordingAdapter : IReplayBuffer, IReplayCaptureDiag
             NativeRecorderSession.RequireCompleteEngine();
             var configuration = _configuration();
             var fullSessionPath = FullSessionPath(configuration);
+            if (fullSessionPath.Length > 0) fullSessionPath = FullSessionStaging.Plan(fullSessionPath, configuration.GameDisplayName);
+            _ = SweepStagedSessionsAsync(configuration);
             var session = CreateSession(configuration, fullSessionPath);
             var artwork = new RecordingKeyboardArtworkService();
             try
             {
                 OverlayCaptureSettings settings;
-                lock (_gate) { _active = configuration; settings = _overlays; _fullSessionPath = fullSessionPath; _closedSessions.Clear(); _publishedSessions.Clear(); }
+                lock (_gate) { _active = configuration; settings = _overlays; _fullSessionPath = fullSessionPath; _loggedFullSessionGaps = 0; _closedSessions.Clear(); _publishedSessions.Clear(); }
                 var initialArtwork = artwork.Update(settings, [], 0, Math.Max(2, configuration.CaptureWidth), Math.Max(2, configuration.CaptureHeight), NowUs());
                 StartSession(session, settings, initialArtwork);
                 GpuScheduling.TryRaiseProcessGpuPriority();
@@ -130,6 +133,42 @@ internal sealed class NativeRecordingAdapter : IReplayBuffer, IReplayCaptureDiag
             }
         }
         finally { _lifecycle.Release(); }
+    }
+    private async Task SweepStagedSessionsAsync(ReplayBufferConfig configuration)
+    {
+        try
+        {
+            await FullSessionStaging.SweepAsync((path, game) =>
+            {
+                try
+                {
+                    var owner = configuration with { GameDisplayName = game };
+                    FullSessionPublication.Publish(owner, path);
+                    FullSessionPublication.EnforceQuota(owner);
+                }
+                catch (Exception error) { AppLog.Error("Full Session metadata publication failed after staging.", error); }
+                FullSessionClosed?.Invoke(this, path);
+                return Task.CompletedTask;
+            }).ConfigureAwait(false);
+        }
+        catch (Exception error) { AppLog.Error("Full Session staging sweep failed.", error); }
+    }
+    private void CompleteFullSession(ReplayBufferConfig configuration, string path, JsonElement session)
+    {
+        try
+        {
+            IReadOnlyList<SpotifySourceMapping>? mappings = null;
+            if (session.TryGetProperty("videoMappings", out var values) && values.ValueKind == JsonValueKind.Array && values.GetArrayLength() <= 256)
+                mappings = values.EnumerateArray().Select(value => new SpotifySourceMapping(
+                    Number(value, "sourceStartUs") / 1_000_000d, Number(value, "durationUs") / 1_000_000d,
+                    Number(value, "outputStartUs") / 1_000_000d)).ToArray();
+            FullSessionPublication.Complete(configuration, path, (long)Number(session, "durationUs"), mappings,
+                Bool(session, "videoMappingComplete"), Number(session, "sourceStartUs") / 1_000_000d,
+                Number(session, "sourceEndUs") / 1_000_000d);
+            AppLog.Debug($"Full Session capture timing: intervals={mappings?.Count ?? 0}, complete={Bool(session, "videoMappingComplete")}, maxAnchorErrorMs={Number(session, "videoMappingMaxErrorUs") / 1000:0.###}.");
+        }
+        catch (Exception publicationError) { AppLog.Error("Full Session metadata completion failed.", publicationError); }
+        FullSessionClosed?.Invoke(this, path);
     }
     internal static readonly TimeSpan SilentSourceReopenDelay = TimeSpan.FromSeconds(5);
     internal const string SilentSourceFailure = "The capture target has not shown a frame yet.";
@@ -388,7 +427,10 @@ internal sealed class NativeRecordingAdapter : IReplayBuffer, IReplayCaptureDiag
             AppLog.Debug($"Native keyframes: requested={Number(details, "keyframesRequested")} periodic={Number(details, "periodicKeyframesRequested")} emitted={Number(details, "keyframesEmitted")} lastPtsUs={Number(details, "keyframeLastPtsUs")} gapMs={Number(details, "keyframeGapUs") / 1000:F1} maxGapMs={Number(details, "keyframeMaxGapUs") / 1000:F1} watchdogMs={Number(details, "keyframeWatchdogUs") / 1000:F1} recoveries={Number(details, "keyframeRecoveries")} safe={Bool(details, "keyframeSafe")} unsupportedOptions='{Text(details, "unsupportedEncoderOptions")}'.");
             AppLog.Debug($"Native capture copies: {Number(details, "ownedCopyFps"):F1}/s onSelection={(Bool(details, "copyOnSelection") ? "yes" : "no")} borrowed={Number(details, "borrowedFrames")} peak={Number(details, "borrowedPeak")} discards={Number(details, "borrowDiscards")} pool={Number(details, "wgcPoolBuffers")} copyFailures={Number(details, "materializeFailures")}");
         }
-        if (health.FullSession.State == FullSessionState.Recording && health.FullSession.OutputPath.Length > 0)
+        var fullSessionGaps = (long)Number(details, "fullSessionGaps");
+        if (fullSessionGaps > Interlocked.Exchange(ref _loggedFullSessionGaps, fullSessionGaps) && fullSessionGaps > 0)
+            AppLog.Info($"Full Session: recording folder fell behind; skipped footage to keep recording (gaps={fullSessionGaps}, skippedSec={Number(details, "fullSessionSkippedUs") / 1_000_000d:0.0}).");
+        if (health.FullSession.State == FullSessionState.Recording && health.FullSession.OutputPath.Length > 0 && !FullSessionStaging.IsStaged(health.FullSession.OutputPath))
         {
             var publish = false;
             lock (_gate) publish = _publishedSessions.Add(health.FullSession.OutputPath);
@@ -404,23 +446,22 @@ internal sealed class NativeRecordingAdapter : IReplayBuffer, IReplayCaptureDiag
                 var sequence = session.GetProperty("sequence").GetInt64();
                 var closedPath = Text(session, "path");
                 lock (_gate) { if (!_closedSessions.Add(sequence)) continue; }
-                if (closedPath.Length > 0 && Text(session, "error").Length == 0)
+                if (closedPath.Length == 0) continue;
+                var failed = Text(session, "error").Length > 0;
+                if (!FullSessionStaging.IsStaged(closedPath)) { if (!failed) CompleteFullSession(configuration, closedPath, session); continue; }
+                var closedSession = session.Clone();
+                _ = Task.Run(async () =>
                 {
                     try
                     {
-                        IReadOnlyList<SpotifySourceMapping>? mappings = null;
-                        if (session.TryGetProperty("videoMappings", out var values) && values.ValueKind == JsonValueKind.Array && values.GetArrayLength() <= 256)
-                            mappings = values.EnumerateArray().Select(value => new SpotifySourceMapping(
-                                Number(value, "sourceStartUs") / 1_000_000d, Number(value, "durationUs") / 1_000_000d,
-                                Number(value, "outputStartUs") / 1_000_000d)).ToArray();
-                        FullSessionPublication.Complete(configuration, closedPath, (long)Number(session, "durationUs"), mappings,
-                            Bool(session, "videoMappingComplete"), Number(session, "sourceStartUs") / 1_000_000d,
-                            Number(session, "sourceEndUs") / 1_000_000d);
-                        AppLog.Debug($"Full Session capture timing: intervals={mappings?.Count ?? 0}, complete={Bool(session, "videoMappingComplete")}, maxAnchorErrorMs={Number(session, "videoMappingMaxErrorUs") / 1000:0.###}.");
+                        var published = await FullSessionStaging.PublishAsync(closedPath).ConfigureAwait(false);
+                        if (!failed) { CompleteFullSession(configuration, published, closedSession); return; }
+                        try { FullSessionPublication.Publish(configuration, published); }
+                        catch (Exception error) { AppLog.Error("Full Session metadata publication failed after staging.", error); }
+                        FullSessionClosed?.Invoke(this, published);
                     }
-                    catch (Exception publicationError) { AppLog.Error("Full Session metadata completion failed.", publicationError); }
-                    FullSessionClosed?.Invoke(this, closedPath);
-                }
+                    catch (Exception error) { AppLog.Error($"Full Session copy to its recording folder failed; it stays in local staging and is retried next start: {closedPath}", error); }
+                });
             }
     }
     public async Task<string> SaveReplayAsync(string outputFolder, CancellationToken cancellationToken = default,
