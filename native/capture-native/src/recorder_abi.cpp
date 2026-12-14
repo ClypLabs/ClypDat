@@ -224,7 +224,7 @@ int32_t CD_CALL cd_recorder_health(cd_recorder* r, cd_session_health* health) { 
         << ",\"error\":" << quoted(h.error) << ",\"controlError\":" << quoted(error) << ",\"sourceRecoveryError\":" << quoted(h.source_recovery_error)
         << ",\"failureKind\":" << h.failure_kind << ",\"failureHresult\":" << h.failure_hresult << ",\"deviceRemovedReason\":" << h.device_removed_reason
         << ",\"fullSessionRunning\":" << (full.running ? "true" : "false")
-        << ",\"fullSessionFinished\":" << (full.finished ? "true" : "false") << ",\"fullSessionError\":" << quoted(full.error)
+        << ",\"fullSessionFinished\":" << (full.finished ? "true" : "false") << ",\"fullSessionError\":" << quoted(full.error) << ",\"fullSessionGaps\":" << full.gaps << ",\"fullSessionSkippedUs\":" << full.skipped_us
         << ",\"inputFps\":" << h.input_fps << ",\"uniqueFps\":" << h.unique_fps << ",\"outputFps\":" << h.output_fps
         << ",\"outputWidth\":" << h.output_width << ",\"outputHeight\":" << h.output_height
         << ",\"duplicates\":" << h.duplicates << ",\"submitted\":" << h.submitted << ",\"sourceRecoveries\":" << h.source_recoveries

@@ -105,7 +105,7 @@ bool recover_recording(const std::filesystem::path& input,const std::filesystem:
 struct FullSessionConfig {
     std::filesystem::path output;
     std::vector<AudioLaneConfig> lanes;
-    size_t queue_bytes=64*1024*1024,queue_items=8192;
+    size_t queue_bytes=256*1024*1024,queue_items=32768;
     AudioCodec codec=AudioCodec::Opus;
     int audio_bitrate_kbps=0;
 };
@@ -114,6 +114,8 @@ struct FullSessionStatus {
     std::string error;
     int64_t duration_us=0;
     uint64_t converted_audio_frames=0;
+    // Backlog overflows survived by skipping footage, and how much was skipped.
+    uint64_t gaps=0;int64_t skipped_us=0;
     // Bounded source provenance; empty when it could not be retained safely.
     std::vector<SourceMapping> video_mappings;
     bool video_mapping_complete=true;

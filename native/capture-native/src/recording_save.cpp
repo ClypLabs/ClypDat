@@ -297,7 +297,7 @@ bool recover_recording(const std::filesystem::path& input,const std::filesystem:
 struct FullSessionWriter::State {
     struct Work {std::shared_ptr<const CaptureGeneration> generation;Packet packet;PcmBlock pcm;size_t bytes=0;int64_t acquired_us=0;bool fresh=true;};
     FullSessionConfig config;std::shared_ptr<const CaptureGeneration> generation;
-    mutable std::mutex mutex;std::condition_variable ready,exited;std::deque<Work> queue;size_t queued=0;bool closed=false,done=false;FullSessionStatus status;
+    mutable std::mutex mutex;std::condition_variable ready,exited;std::deque<Work> queue;size_t queued=0;bool closed=false,done=false,shedding=false;int64_t admitted_video_end_us=AV_NOPTS_VALUE;FullSessionStatus status;
     Format format;AVStream* video_stream=nullptr;std::unique_ptr<AudioTrackEncoder> encoder;std::map<std::string,AVStream*> audio_streams;
     int64_t origin=AV_NOPTS_VALUE,video_end=0;HANDLE lease=INVALID_HANDLE_VALUE;
     std::deque<PcmBlock> early_audio;size_t early_bytes=0;
@@ -393,7 +393,19 @@ struct FullSessionWriter::State {
     }
     void video(Work& work){if(work.generation->id!=generation->id)throw std::runtime_error("Full-session encoder generation changed; rotate output");auto& packet=*work.packet;auto pts=av_rescale_q(packet.pts,generation->time_base,{1,1000000});const auto duration=av_rescale_q(packet.duration,generation->time_base,{1,1000000});if(origin==AV_NOPTS_VALUE){if(!(packet.flags&AV_PKT_FLAG_KEY))return;origin=pts;while(!early_audio.empty()){auto pending=std::move(early_audio.front());early_audio.pop_front();audio(pending);}early_bytes=0;}av_packet_rescale_ts(&packet,generation->time_base,video_stream->time_base);auto offset=av_rescale_q(origin,{1,1000000},video_stream->time_base);if(packet.pts!=AV_NOPTS_VALUE)packet.pts-=offset;if(packet.dts!=AV_NOPTS_VALUE)packet.dts-=offset;packet.stream_index=video_stream->index;video_end=pts-origin+av_rescale_q(packet.duration,video_stream->time_base,{1,1000000});check(av_interleaved_write_frame(format.value,&packet),"Write full-session video");encoder->encode_through((std::max)(int64_t(0),audio_frames(video_end)-48000));avio_flush(format.value->pb);check(format.value->pb->error,"Flush full-session file");std::lock_guard lock(mutex);status.duration_us=video_end;queue_video_source(work.acquired_us,pts-origin,duration,work.fresh);}
     void run(){try{initialize();for(;;){Work work;{std::unique_lock lock(mutex);ready.wait(lock,[&]{return closed||!queue.empty();});if(queue.empty())break;work=std::move(queue.front());queue.pop_front();}if(work.packet)video(work);else audio(work.pcm);{std::lock_guard lock(mutex);queued-=work.bytes;}}encoder->finish(audio_frames(video_end));converted();check(av_write_trailer(format.value),"Finalize full session");avio_flush(format.value->pb);check(format.value->pb->error,"Flush finalized full-session file");if(format.value->pb)avio_closep(&format.value->pb);std::filesystem::remove(config.output.wstring()+L".interrupted");}catch(const std::exception& e){std::lock_guard lock(mutex);status.error=e.what();}if(format.value&&format.value->pb)avio_closep(&format.value->pb);if(lease!=INVALID_HANDLE_VALUE){DeleteFileW((config.output.wstring()+L".recording").c_str());CloseHandle(lease);lease=INVALID_HANDLE_VALUE;} {std::lock_guard lock(mutex);finish_video_source();closed=true;done=true;status.running=false;status.finished=true;queue.clear();queued=0;}exited.notify_all();}
-    bool admit(Work work){std::lock_guard lock(mutex);if(closed)return false;if(queue.size()>=config.queue_items||queued+work.bytes>config.queue_bytes){closed=true;status.error="Full-session 64 MiB/8192-item queue bound exceeded";ready.notify_one();return false;}queued+=work.bytes;queue.push_back(std::move(work));ready.notify_one();return true;}
+    // A writer stalled on slow storage (a network share that pauses for a
+    // minute) must not end the session. Shed new work until it has worked off
+    // half its backlog, then resume at a keyframe; the audio grid fills the
+    // gap with silence when the writer encodes through it.
+    bool admit(Work work){std::lock_guard lock(mutex);if(closed)return false;
+        const bool key=work.packet&&(work.packet->flags&AV_PKT_FLAG_KEY);
+        if(shedding){
+            if(!key||queued>config.queue_bytes/2||queue.size()>config.queue_items/2)return false;
+            shedding=false;const auto resumed=av_rescale_q(work.packet->pts,work.generation->time_base,{1,1000000});
+            if(admitted_video_end_us!=AV_NOPTS_VALUE&&resumed>admitted_video_end_us)status.skipped_us+=resumed-admitted_video_end_us;
+        }else if(queue.size()>=config.queue_items||queued+work.bytes>config.queue_bytes){shedding=true;++status.gaps;return false;}
+        if(work.packet&&work.packet->pts!=AV_NOPTS_VALUE)admitted_video_end_us=av_rescale_q(work.packet->pts+(std::max)(int64_t(0),work.packet->duration),work.generation->time_base,{1,1000000});
+        queued+=work.bytes;queue.push_back(std::move(work));ready.notify_one();return true;}
 };
 FullSessionWriter::FullSessionWriter(FullSessionConfig config,std::shared_ptr<const CaptureGeneration> generation):state_(std::make_shared<State>()){if(!generation||!generation->codec)throw std::invalid_argument("Session requires encoder generation");state_->config=std::move(config);state_->generation=std::move(generation);std::thread([state=state_]{state->run();}).detach();}
 FullSessionWriter::~FullSessionWriter(){stop();}
