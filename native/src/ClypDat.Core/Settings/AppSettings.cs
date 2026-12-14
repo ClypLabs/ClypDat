@@ -143,7 +143,7 @@ public sealed class AppSettings
     public bool InstallUpdatesOnLaunch { get; set; } = true;
     // "stable" or "nightly".
     public string UpdateChannel { get; set; } = "stable";
-    public bool NightlyAutoBuild { get; set; } = true;
+    public bool NightlyAutoBuild { get; set; }
     public string ChatAudioDeviceId { get; set; } = string.Empty;
     // Single-selection fields - still the persisted choice while the matching
     // Multi*Enabled toggle below is off, so most users (one mic, at most one

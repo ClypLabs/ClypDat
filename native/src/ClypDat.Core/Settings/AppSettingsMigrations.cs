@@ -2,7 +2,7 @@ namespace ClypDat.Core.Settings;
 
 public static class AppSettingsMigrations
 {
-public const int CurrentSchemaVersion = 15;
+public const int CurrentSchemaVersion = 16;
 
     private static bool IsLegacyDefaultSaveHotkey(string? hotkey) =>
         string.Equals(hotkey?.Replace(" ", string.Empty), "Ctrl+Shift+F9", StringComparison.OrdinalIgnoreCase);
@@ -116,6 +116,13 @@ public const int CurrentSchemaVersion = 15;
             // Apply Mono to every existing installation once on upgrade.
             // A later explicit Stereo choice remains available and persists.
             settings.MicrophoneChannelMode = "Mono";
+        }
+
+        if (settings.SettingsSchemaVersion < 16)
+        {
+            // Nightly builds compile from source and can take a long time, so
+            // they now wait to be asked. Turn the old on-by-default off once.
+            settings.NightlyAutoBuild = false;
         }
 
         settings.CustomThemes ??= new();
