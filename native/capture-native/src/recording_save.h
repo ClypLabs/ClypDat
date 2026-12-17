@@ -116,6 +116,8 @@ struct FullSessionStatus {
     uint64_t converted_audio_frames=0;
     // Backlog overflows survived by skipping footage, and how much was skipped.
     uint64_t gaps=0;int64_t skipped_us=0;
+    // Bytes the muxer has flushed to the output file so far.
+    uint64_t bytes_written=0;
     // Bounded source provenance; empty when it could not be retained safely.
     std::vector<SourceMapping> video_mappings;
     bool video_mapping_complete=true;

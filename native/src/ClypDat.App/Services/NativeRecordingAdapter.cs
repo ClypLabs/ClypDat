@@ -341,7 +341,7 @@ internal sealed class NativeRecordingAdapter : IReplayBuffer, IReplayCaptureDiag
                 native.Encoded == 0 ? ReplayHdrCompatibilityStatus.PreparingConversion : ReplayHdrCompatibilityStatus.ConversionFailed,
             WgcRequestedUpdateInterval = Bool(details, "updateIntervalAvailable") ? TimeSpan.FromTicks((long)Number(details, "requestedInterval100ns")) : null,
             WgcAppliedUpdateInterval = Bool(details, "updateIntervalAvailable") ? TimeSpan.FromTicks((long)Number(details, "appliedInterval100ns")) : null,
-            FullSession = new(fullState, Text(details, "fullSessionPath") is { Length: > 0 } path ? path : _fullSessionPath, fullError)
+            FullSession = new(fullState, Text(details, "fullSessionPath") is { Length: > 0 } path ? path : _fullSessionPath, fullError) { BytesWritten = (long)Number(details, "fullSessionBytesWritten") }
         };
         lock (_gate) _health = health;
         HealthChanged?.Invoke(this, health);

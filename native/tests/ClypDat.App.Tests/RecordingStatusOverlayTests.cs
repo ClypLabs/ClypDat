@@ -74,6 +74,39 @@ public sealed class RecordingStatusOverlayTests
         Assert.Equal("1:00:00  ·  6.1 MB/s", RecordingStatusFormat.Text(new RecordingStatusSnapshot(true, TimeSpan.FromHours(1), 6_140_000)));
     }
 
+    [Theory]
+    [InlineData(0L, "0 MB")]
+    [InlineData(850_400_000L, "850 MB")]
+    [InlineData(4_390_000_000L, "4.3 GB")]
+    [InlineData(12_900_000_000L, "12 GB")]
+    public void SessionSizeNeverRoundsUp(long bytes, string expected)
+        => Assert.Equal(expected, RecordingStatusFormat.Size(bytes));
+
+    [Fact]
+    public void FullSessionAddsItsWrittenSizeAfterTheRate()
+    {
+        Assert.Equal("12:04  ·  6.1 MB/s  ·  4.3 GB",
+            RecordingStatusFormat.Text(new RecordingStatusSnapshot(true, new TimeSpan(0, 12, 4), 6_140_000, 4_300_000_000)));
+        Assert.Equal("12:04  ·  4.3 GB",
+            RecordingStatusFormat.Text(new RecordingStatusSnapshot(true, new TimeSpan(0, 12, 4), null, 4_300_000_000)));
+        Assert.Equal("00:00  ·  0.0 MB/s  ·  0.0 GB", RecordingStatusFormat.WidthTemplate("12:04  ·  6.1 MB/s  ·  4.3 GB"));
+    }
+
+    [Fact]
+    public void SessionSizeShowsOnlyWhileFullSessionReportsIt()
+    {
+        var tracker = new RecordingStatusTracker();
+        tracker.SetLive(true, Start);
+        tracker.SampleSession(4_300_000_000, Start);
+        Assert.Equal(4_300_000_000, tracker.Snapshot(Start.AddSeconds(1)).SessionBytes);
+        Assert.Null(tracker.Snapshot(Start + RecordingStatusTracker.RateLifetime + TimeSpan.FromSeconds(1)).SessionBytes);
+        tracker.SampleSession(null, Start.AddSeconds(2));
+        Assert.Null(tracker.Snapshot(Start.AddSeconds(2)).SessionBytes);
+        tracker.SampleSession(4_300_000_000, Start.AddSeconds(3));
+        tracker.Reset();
+        Assert.Null(tracker.Snapshot(Start.AddSeconds(3)).SessionBytes);
+    }
+
     [Fact]
     public void WidthTemplateZeroesEveryDigit()
         => Assert.Equal("00:00  ·  0.0 MB/s", RecordingStatusFormat.WidthTemplate("12:34  ·  6.1 MB/s"));

@@ -357,4 +357,8 @@ public interface IReplayBuffer : IDisposable
 }
 
 public enum FullSessionState { Off, Starting, Recording, Stopping, Completed, Failed }
-public sealed record FullSessionStatus(FullSessionState State, string OutputPath = "", string Failure = "");
+public sealed record FullSessionStatus(FullSessionState State, string OutputPath = "", string Failure = "")
+{
+    // Bytes flushed to the session file so far, as the native muxer reports them.
+    public long BytesWritten { get; init; }
+}

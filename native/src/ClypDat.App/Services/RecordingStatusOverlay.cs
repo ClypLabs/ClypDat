@@ -3,7 +3,7 @@ using Avalonia;
 
 namespace ClypDat.App.Services;
 
-internal readonly record struct RecordingStatusSnapshot(bool Live, TimeSpan Elapsed, double? BytesPerSecond);
+internal readonly record struct RecordingStatusSnapshot(bool Live, TimeSpan Elapsed, double? BytesPerSecond, long? SessionBytes = null);
 
 // How long recording has been live and how fast the encoder is producing data,
 // from the recording state and the cumulative byte counter in capture health.
@@ -21,6 +21,8 @@ internal sealed class RecordingStatusTracker
     private long _lastBytes = -1;
     private DateTime _lastBytesUtc, _rateUtc;
     private double? _rate;
+    private long? _sessionBytes;
+    private DateTime _sessionUtc;
 
     public void Reset()
     {
@@ -28,6 +30,14 @@ internal sealed class RecordingStatusTracker
         _live = false;
         _rate = null;
         _lastBytes = -1;
+        _sessionBytes = null;
+    }
+
+    // What the Full Session file holds so far; null when no session is recording.
+    public void SampleSession(long? bytesWritten, DateTime sampleUtc)
+    {
+        _sessionBytes = bytesWritten is > 0 ? bytesWritten : null;
+        _sessionUtc = sampleUtc;
     }
 
     public void SetLive(bool live, DateTime nowUtc)
@@ -71,7 +81,8 @@ internal sealed class RecordingStatusTracker
         if (_live) _lastLiveUtc = nowUtc;
         var elapsed = _startedUtc is { } started && nowUtc > started ? nowUtc - started : TimeSpan.Zero;
         var rate = _rate is { } value && nowUtc - _rateUtc <= RateLifetime ? value : (double?)null;
-        return new RecordingStatusSnapshot(_live, elapsed, rate);
+        var session = _sessionBytes is { } bytes && nowUtc - _sessionUtc <= RateLifetime ? bytes : (long?)null;
+        return new RecordingStatusSnapshot(_live, elapsed, rate, session);
     }
 }
 
@@ -90,8 +101,23 @@ internal static class RecordingStatusFormat
             : $"{Math.Round(megabytes).ToString("0", CultureInfo.InvariantCulture)} MB/s";
     }
 
+    public static string Size(long bytes)
+    {
+        var value = Math.Max(0, bytes);
+        if (value < 1_000_000_000) return $"{Math.Floor(value / 1_000_000d).ToString("0", CultureInfo.InvariantCulture)} MB";
+        var gigabytes = value / 1_000_000_000d;
+        return gigabytes < 10
+            ? $"{(Math.Floor(gigabytes * 10) / 10).ToString("0.0", CultureInfo.InvariantCulture)} GB"
+            : $"{Math.Floor(gigabytes).ToString("0", CultureInfo.InvariantCulture)} GB";
+    }
+
     public static string Text(RecordingStatusSnapshot snapshot)
-        => snapshot.BytesPerSecond is { } rate ? $"{Elapsed(snapshot.Elapsed)}  ·  {Rate(rate)}" : Elapsed(snapshot.Elapsed);
+    {
+        var parts = new List<string>(3) { Elapsed(snapshot.Elapsed) };
+        if (snapshot.BytesPerSecond is { } rate) parts.Add(Rate(rate));
+        if (snapshot.SessionBytes is { } written) parts.Add(Size(written));
+        return string.Join("  ·  ", parts);
+    }
 
     // The same text with every digit as a zero: the pill is sized to this, so
     // it holds still while the digits tick over rather than resizing each second.

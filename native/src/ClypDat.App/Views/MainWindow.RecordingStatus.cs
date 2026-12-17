@@ -21,6 +21,7 @@ public sealed partial class MainWindow
     private void SampleRecordingStatus(ReplayCaptureHealth health)
     {
         if (health.EncodedVideoBytes > 0) _recordingStatusTracker.Sample(health.EncodedVideoBytes, health.UpdatedUtc);
+        _recordingStatusTracker.SampleSession(health.FullSession.State == FullSessionState.Recording ? health.FullSession.BytesWritten : null, health.UpdatedUtc);
     }
 
     private void UpdateRecordingStatusOverlay()

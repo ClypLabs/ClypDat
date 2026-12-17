@@ -220,7 +220,7 @@ int32_t CD_CALL cd_recorder_health(cd_recorder* r, cd_session_health* health) { 
     const auto full = r->session->full_session_status();
     std::ostringstream details; details << "{\"source\":" << quoted(h.source) << ",\"encoder\":" << quoted(h.encoder)
         << ",\"fullSessionPath\":" << quoted(utf8(r->session->full_session_path().native()))
-        << ",\"fullSessionDurationUs\":" << full.duration_us
+        << ",\"fullSessionDurationUs\":" << full.duration_us << ",\"fullSessionBytesWritten\":" << full.bytes_written
         << ",\"error\":" << quoted(h.error) << ",\"controlError\":" << quoted(error) << ",\"sourceRecoveryError\":" << quoted(h.source_recovery_error)
         << ",\"failureKind\":" << h.failure_kind << ",\"failureHresult\":" << h.failure_hresult << ",\"deviceRemovedReason\":" << h.device_removed_reason
         << ",\"fullSessionRunning\":" << (full.running ? "true" : "false")
