@@ -464,7 +464,8 @@ public sealed partial class App : Application
                 Menu = new NativeMenu { Items = { openItem, settingsItem, quitItem } }
             };
             _trayIcon.Clicked += (_, _) => RestoreMainWindow();
-            _trayIcon.IsVisible = true;
+            // Avalonia only creates the native icon for tray icons registered on the Application.
+            TrayIcon.SetIcons(this, [_trayIcon]);
         }
         catch (Exception error)
         {
