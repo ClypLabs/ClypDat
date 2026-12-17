@@ -16,9 +16,18 @@ internal sealed class ResponsiveUniformGrid : Panel
     public static readonly StyledProperty<int> MaximumColumnsProperty =
         AvaloniaProperty.Register<ResponsiveUniformGrid, int>(nameof(MaximumColumns), 4);
 
+    public static readonly StyledProperty<double> RowSpacingProperty =
+        AvaloniaProperty.Register<ResponsiveUniformGrid, double>(nameof(RowSpacing));
+
     static ResponsiveUniformGrid()
     {
-        AffectsMeasure<ResponsiveUniformGrid>(MinimumItemWidthProperty, MaximumColumnsProperty);
+        AffectsMeasure<ResponsiveUniformGrid>(MinimumItemWidthProperty, MaximumColumnsProperty, RowSpacingProperty);
+    }
+
+    public double RowSpacing
+    {
+        get => GetValue(RowSpacingProperty);
+        set => SetValue(RowSpacingProperty, value);
     }
 
     public double MinimumItemWidth
@@ -52,6 +61,7 @@ internal sealed class ResponsiveUniformGrid : Panel
 
             if ((index + 1) % columns == 0 || index == Children.Count - 1)
             {
+                if (index >= columns) totalHeight += RowSpacing;
                 totalHeight += rowHeight;
                 rowHeight = 0;
             }
@@ -80,7 +90,7 @@ internal sealed class ResponsiveUniformGrid : Panel
                 Children[index].Arrange(new Rect(column * cellWidth, top, cellWidth, rowHeights[row]));
             }
 
-            top += rowHeights[row];
+            top += rowHeights[row] + RowSpacing;
         }
 
         return finalSize;

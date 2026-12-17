@@ -148,15 +148,14 @@
 
           <Border Classes="settingsRowDivider" IsVisible="{Binding !IsSettingsSearchActive}" />
 
-          <!-- Position and opacity side by side with the preview, which shows
-               both; the panel stacks them once the pane is too narrow. Dimmed
-               and disabled together while the overlay is off. -->
+          <!-- Two settings side by side, stacking when the pane is narrow.
+               Dimmed and disabled together while the overlay is off. -->
           <Border Classes="settingsRow static"
                   IsEnabled="{Binding ShowRecordingStatusOverlay}"
                   Opacity="{Binding IsRecordingStatusOverlayOff, Converter={x:Static opconv:BoolToOpacityConverter.Instance}}"
                   IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Recording status position|Recording status opacity}">
-            <controls:ResponsiveUniformGrid MaximumColumns="2" MinimumItemWidth="320">
-              <StackPanel Spacing="12" Margin="0,0,24,16">
+            <controls:ResponsiveUniformGrid MaximumColumns="2" MinimumItemWidth="320" RowSpacing="20">
+              <StackPanel Spacing="12" Margin="0,0,32,0" VerticalAlignment="Top">
                 <StackPanel Classes="settingsRowText" VerticalAlignment="Top">
                   <TextBlock Classes="settingsRowTitle" Text="Recording status position" opconv:SettingsHighlight.Query="{Binding SettingsSearchText}" />
                   <TextBlock Classes="settingsRowDesc" Text="Which corner of the screen you're playing on." />
@@ -181,13 +180,10 @@
                   </ListBox.ItemTemplate>
                 </ListBox>
               </StackPanel>
-              <StackPanel Spacing="12" Width="288" HorizontalAlignment="Left">
-                <controls:RecordingStatusPreview Height="162"
-                                                 Position="{Binding SelectedRecordingStatusOverlayPosition}"
-                                                 OpacityPercent="{Binding RecordingStatusOverlayOpacityPercent}" />
-                <StackPanel Classes="settingsRowText">
+              <StackPanel Spacing="12" VerticalAlignment="Top">
+                <StackPanel Classes="settingsRowText" VerticalAlignment="Top">
                   <TextBlock Classes="settingsRowTitle" Text="Recording status opacity" opconv:SettingsHighlight.Query="{Binding SettingsSearchText}" />
-                  <TextBlock Classes="settingsRowDesc" Text="From 20% to 100%." />
+                  <TextBlock Classes="settingsRowDesc" Text="How see-through it is, from 20% to 100%." />
                 </StackPanel>
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                   <Slider Classes="volumeSlider" VerticalAlignment="Center" Minimum="20" Maximum="100" SmallChange="1" LargeChange="10" TickFrequency="1"
