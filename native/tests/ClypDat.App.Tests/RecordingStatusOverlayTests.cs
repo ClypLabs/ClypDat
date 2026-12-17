@@ -1,0 +1,178 @@
+using Avalonia;
+using ClypDat.App.Services;
+using Xunit;
+
+namespace ClypDat.App.Tests;
+
+public sealed class RecordingStatusOverlayTests
+{
+    private static readonly DateTime Start = new(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+
+    [Theory]
+    [InlineData("Top Left", 112, 212)]
+    [InlineData("Top Right", 1788, 212)]
+    [InlineData("Bottom Left", 112, 1168)]
+    [InlineData("Bottom Right", 1788, 1168)]
+    public void SitsInsetFromTheChosenCornerOfTheWorkArea(string setting, int x, int y)
+    {
+        var workArea = new PixelRect(100, 200, 1820, 1000);
+        var position = RecordingStatusLayout.Position(workArea, 1.0, RecordingStatusLayout.Corner(setting), 120, 20);
+        Assert.Equal(new PixelPoint(x, y), position);
+    }
+
+    [Fact]
+    public void InsetScalesWithTheMonitor()
+    {
+        var position = RecordingStatusLayout.Position(new PixelRect(0, 0, 3840, 2160), 2.0, ClipOverlayPlacement.BottomRight, 200, 44);
+        Assert.Equal(new PixelPoint(3840 - 24 - 200, 2160 - 24 - 44), position);
+    }
+
+    [Theory]
+    [InlineData("Center Left", "TopLeft")]
+    [InlineData("Center Right", "TopRight")]
+    [InlineData("", "TopRight")]
+    [InlineData("bottom left", "BottomLeft")]
+    public void OnlyCornersAreUsed(string setting, string expected)
+        => Assert.Equal(expected, RecordingStatusLayout.Corner(setting).ToString());
+
+    [Theory]
+    [InlineData(0, "0 KB/s")]
+    [InlineData(850_000, "850 KB/s")]
+    [InlineData(6_140_000, "6.1 MB/s")]
+    [InlineData(12_600_000, "13 MB/s")]
+    public void RatesReadInDecimalUnits(double bytesPerSecond, string expected)
+        => Assert.Equal(expected, RecordingStatusFormat.Rate(bytesPerSecond));
+
+    [Fact]
+    public void TextShowsElapsedAndRateOnceKnown()
+    {
+        Assert.Equal("4:05", RecordingStatusFormat.Text(new RecordingStatusSnapshot(true, TimeSpan.FromSeconds(245.9), null)));
+        Assert.Equal("1:00:00  ·  6.1 MB/s", RecordingStatusFormat.Text(new RecordingStatusSnapshot(true, TimeSpan.FromHours(1), 6_140_000)));
+    }
+
+    [Fact]
+    public void WidthTemplateZeroesEveryDigit()
+        => Assert.Equal("00:00  ·  0.0 MB/s", RecordingStatusFormat.WidthTemplate("12:34  ·  6.1 MB/s"));
+
+    [Fact]
+    public void ElapsedCountsFromWhenRecordingWentLive()
+    {
+        var tracker = new RecordingStatusTracker();
+        tracker.SetLive(true, Start);
+        Assert.Equal(TimeSpan.FromSeconds(90), tracker.Snapshot(Start.AddSeconds(90)).Elapsed);
+    }
+
+    [Fact]
+    public void ABriefDropKeepsTheTimerButALongOneRestartsIt()
+    {
+        var tracker = new RecordingStatusTracker();
+        tracker.SetLive(true, Start);
+        tracker.SetLive(false, Start.AddSeconds(60));
+        tracker.SetLive(true, Start.AddSeconds(65));
+        Assert.Equal(TimeSpan.FromSeconds(70), tracker.Snapshot(Start.AddSeconds(70)).Elapsed);
+
+        tracker.SetLive(false, Start.AddSeconds(80));
+        tracker.SetLive(true, Start.AddSeconds(80) + RecordingStatusTracker.ResumeGrace + TimeSpan.FromSeconds(1));
+        Assert.Equal(TimeSpan.FromSeconds(4), tracker.Snapshot(Start.AddSeconds(80) + RecordingStatusTracker.ResumeGrace + TimeSpan.FromSeconds(5)).Elapsed);
+    }
+
+    [Fact]
+    public void ResetRestartsTheTimer()
+    {
+        var tracker = new RecordingStatusTracker();
+        tracker.SetLive(true, Start);
+        tracker.Reset();
+        tracker.SetLive(true, Start.AddSeconds(30));
+        Assert.Equal(TimeSpan.FromSeconds(1), tracker.Snapshot(Start.AddSeconds(31)).Elapsed);
+    }
+
+    [Fact]
+    public void RateIsTheSmoothedDifferenceBetweenSamples()
+    {
+        var tracker = new RecordingStatusTracker();
+        tracker.SetLive(true, Start);
+        tracker.Sample(1_000_000, Start);
+        Assert.Null(tracker.Snapshot(Start).BytesPerSecond);
+        tracker.Sample(7_000_000, Start.AddSeconds(1));
+        Assert.Equal(6_000_000, tracker.Snapshot(Start.AddSeconds(1)).BytesPerSecond);
+        tracker.Sample(11_000_000, Start.AddSeconds(2));
+        Assert.Equal(5_000_000, tracker.Snapshot(Start.AddSeconds(2)).BytesPerSecond);
+    }
+
+    [Fact]
+    public void ARepeatedSampleDoesNotReadAsZero()
+    {
+        var tracker = new RecordingStatusTracker();
+        tracker.SetLive(true, Start);
+        tracker.Sample(0, Start);
+        tracker.Sample(6_000_000, Start.AddSeconds(1));
+        tracker.Sample(6_000_000, Start.AddSeconds(1));
+        Assert.Equal(6_000_000, tracker.Snapshot(Start.AddSeconds(1)).BytesPerSecond);
+    }
+
+    [Fact]
+    public void ACounterResetOnlySetsANewBaseline()
+    {
+        var tracker = new RecordingStatusTracker();
+        tracker.SetLive(true, Start);
+        tracker.Sample(50_000_000, Start);
+        tracker.Sample(56_000_000, Start.AddSeconds(1));
+        tracker.Sample(1_000, Start.AddSeconds(2));
+        Assert.Equal(6_000_000, tracker.Snapshot(Start.AddSeconds(2)).BytesPerSecond);
+        tracker.Sample(4_001_000, Start.AddSeconds(3));
+        Assert.Equal(5_000_000, tracker.Snapshot(Start.AddSeconds(3)).BytesPerSecond);
+    }
+
+    [Fact]
+    public void AStaleRateIsNotShown()
+    {
+        var tracker = new RecordingStatusTracker();
+        tracker.SetLive(true, Start);
+        tracker.Sample(0, Start);
+        tracker.Sample(6_000_000, Start.AddSeconds(1));
+        Assert.Null(tracker.Snapshot(Start.AddSeconds(1) + RecordingStatusTracker.RateLifetime + TimeSpan.FromSeconds(1)).BytesPerSecond);
+    }
+}
+
+public sealed class RecordingStatusOverlayRenderTests
+{
+    // Digits run from cap top to baseline, so the middle of their ink is the
+    // middle of the capitals. It has to match the pill's middle, and the dot's.
+    [Theory]
+    [Trait("Category", "IsolatedSTA")]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public void DigitsAndDotSitOnThePillsCentreLine(double scale)
+    {
+        AvaloniaTestThread.Run(() =>
+        {
+            var frame = ClypDat.App.Views.RecordingStatusOverlayRenderer.Render("00:00", "00:00", scale);
+            var textStart = (int)Math.Ceiling(23 * scale) + 1;
+            var dotEnd = (int)Math.Floor(16 * scale);
+            var centre = frame.Height / 2.0;
+            var text = InkMiddle(frame, textStart, frame.Width, (b, g, r) => g);
+            var dot = InkMiddle(frame, 0, dotEnd, (b, g, r) => r - g);
+            Assert.True(Math.Abs(text - centre) <= 0.5, $"text middle {text:F2} vs pill middle {centre:F2} at {scale}x");
+            Assert.True(Math.Abs(dot - centre) <= 0.5, $"dot middle {dot:F2} vs pill middle {centre:F2} at {scale}x");
+        }, TimeSpan.FromSeconds(30), "Rendering the recording status pill timed out.");
+    }
+
+    // Rows whose strongest ink reaches half the overall strongest: a half-
+    // coverage edge, so antialiasing on either side counts the same.
+    private static double InkMiddle(ClypDat.App.Views.ClipOverlayFrame frame, int fromX, int toX, Func<int, int, int, int> ink)
+    {
+        var rows = new int[frame.Height];
+        for (var y = 0; y < frame.Height; y++)
+        for (var x = Math.Max(0, fromX); x < Math.Min(frame.Width, toX); x++)
+        {
+            var index = (y * frame.Width + x) * 4;
+            rows[y] = Math.Max(rows[y], ink(frame.Pixels[index], frame.Pixels[index + 1], frame.Pixels[index + 2]));
+        }
+        var threshold = rows.Max() / 2.0;
+        var top = Array.FindIndex(rows, value => value >= threshold);
+        var bottom = Array.FindLastIndex(rows, value => value >= threshold);
+        Assert.True(top >= 0, "no ink found");
+        return (top + bottom + 1) / 2.0;
+    }
+}

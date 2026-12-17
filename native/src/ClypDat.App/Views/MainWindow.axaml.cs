@@ -487,6 +487,7 @@ public sealed partial class MainWindow : Window
                     if (e.PropertyName == nameof(MainWindowViewModel.IsOnboardingVisible) && ViewModel.IsOnboardingVisible)
                         Dispatcher.UIThread.Post(() => this.FindControl<Button>("OnboardingNextButton")?.Focus());
                     if (e.PropertyName == nameof(MainWindowViewModel.ActiveGameDetection)) _ = UpdateVideoOverlaySettingsAsync();
+                    if (AffectsRecordingStatusOverlay(e.PropertyName)) UpdateRecordingStatusOverlay();
                     if (e.PropertyName == nameof(MainWindowViewModel.IsEditorVideoLoading)) RestartEditorLoadingIndicator();
                     if (e.PropertyName == nameof(MainWindowViewModel.IsVideoFullscreen) && !ViewModel.IsVideoFullscreen)
                     {
@@ -722,6 +723,7 @@ public sealed partial class MainWindow : Window
             }
             _replayBuffer?.Dispose();
             _clipOverlayCoordinator?.Dispose();
+            DisposeRecordingStatusOverlay();
             // The view's native host is destroyed after Closed and clears Hwnd
             // on whatever player it still holds. Disposing the session first
             // handed libvlc a freed player there - an access violation .NET
@@ -1373,6 +1375,7 @@ public sealed partial class MainWindow : Window
         }
 
         _encoderTuning.OnHealth(health);
+        SampleRecordingStatus(health);
         ViewModel?.UpdateReplayStorageHealth(health.Storage);
         ViewModel?.UpdateReplayEncoderHealth(health);
         RefreshOscCaptureSnapshot();

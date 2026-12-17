@@ -370,6 +370,9 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
             "Top Left", "Top Right", "Center Left", "Center Right", "Bottom Left", "Bottom Right"
         };
         ClipOverlayVolumes = new ObservableCollection<string> { "Low", "Medium", "High" };
+        RecordingStatusOverlayPositions = new ObservableCollection<string> { "Top Left", "Top Right", "Bottom Left", "Bottom Right" };
+        _selectedRecordingStatusOverlayPosition = RecordingStatusOverlayPositions.FirstOrDefault(position =>
+            string.Equals(position, Settings.RecordingStatusOverlayPosition, StringComparison.OrdinalIgnoreCase)) ?? "Top Left";
         ProcessPriorityOptions = new ObservableCollection<ProcessPriorityOption>(ProcessPriorityService.Options);
         ClipFileNameSchemes = new ObservableCollection<FileNameSchemeOption>
         {
@@ -988,6 +991,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     public bool IsScanningGameFolders => _gameDiscoveryCts is not null;
     public ObservableCollection<AutoClipGameViewModel> AutoClipGames { get; }
     public ObservableCollection<string> ClipOverlayPositions { get; }
+    public ObservableCollection<string> RecordingStatusOverlayPositions { get; }
     public ObservableCollection<string> ClipOverlayVolumes { get; }
     public ObservableCollection<ProcessPriorityOption> ProcessPriorityOptions { get; }
     public ObservableCollection<FileNameSchemeOption> ClipFileNameSchemes { get; }
@@ -2926,6 +2930,30 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
             if (Settings.ExcludeOverlaysFromCapture == value) return;
             Settings.ExcludeOverlaysFromCapture = value;
             OnPropertyChanged();
+            SaveSettings();
+        }
+    }
+
+    public bool ShowRecordingStatusOverlay
+    {
+        get => Settings.ShowRecordingStatusOverlay;
+        set
+        {
+            if (Settings.ShowRecordingStatusOverlay == value) return;
+            Settings.ShowRecordingStatusOverlay = value;
+            OnPropertyChanged();
+            SaveSettings();
+        }
+    }
+
+    private string _selectedRecordingStatusOverlayPosition = "Top Left";
+    public string SelectedRecordingStatusOverlayPosition
+    {
+        get => _selectedRecordingStatusOverlayPosition;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value) || !SetProperty(ref _selectedRecordingStatusOverlayPosition, value)) return;
+            Settings.RecordingStatusOverlayPosition = value;
             SaveSettings();
         }
     }

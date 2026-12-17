@@ -192,6 +192,9 @@ public sealed record ReplayCaptureHealth(
     public DateTime? NextWorkerRetryUtc { get; init; }
     public bool WorkerCrashLoopDetected { get; init; }
     public bool CapturePaused { get; init; }
+    // Encoded video packet bytes since the session started. Cumulative, so a
+    // rate is the difference between two samples; it restarts with the session.
+    public long EncodedVideoBytes { get; init; }
     public ReplayRecoveryStopReason RecoveryStopReason { get; init; }
     public int? ProcessingGpuPriority { get; init; }
     public int? ProcessGpuPriority { get; init; }

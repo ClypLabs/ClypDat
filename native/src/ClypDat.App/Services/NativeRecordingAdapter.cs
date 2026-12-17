@@ -319,7 +319,7 @@ internal sealed class NativeRecordingAdapter : IReplayBuffer, IReplayCaptureDiag
             ReplayHistoryInvalidations = (long)Number(details, "historyInvalidations"), ReplayHistoryKeyframeSafe = Bool(details, "historyKeyframeSafe"),
             FrameRateMode = configuration.FrameRateMode, EncoderProfile = configuration.EncoderProfile, CapturePaused = native.Paused != 0,
             TotalDroppedFrames = checked((long)native.Replaced + (long)Number(details, "backpressureDrops")), EncodeQueueReplacements = checked((long)native.Replaced),
-            SourceDeliveredFrameRate = Number(details, "wgcDeliveredFps"), SaveInProgress = Volatile.Read(ref _saving) != 0,
+            SourceDeliveredFrameRate = Number(details, "wgcDeliveredFps"), EncodedVideoBytes = (long)Number(details, "packetPayloadBytes"), SaveInProgress = Volatile.Read(ref _saving) != 0,
             StartupPhase = native.Encoded == 0 ? ReplayCaptureStartupPhase.OpeningEncoder : ReplayCaptureStartupPhase.Ready,
             PipelineRecoveryAction = native.RestartRequired != 0 ? ReplayPipelineRecoveryAction.RestartWorker : ReplayPipelineRecoveryAction.None,
             EncodeQueueAge = TimeSpan.FromMilliseconds(Number(details, "queueAgeMs")),

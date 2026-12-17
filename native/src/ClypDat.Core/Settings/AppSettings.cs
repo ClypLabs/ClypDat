@@ -237,6 +237,12 @@ public sealed class AppSettings
     // captured. Without it the only way to find out is to go and look in the
     // library afterwards, which is easy to forget doing.
     public bool ShowNewClipsOnGameClose { get; set; } = true;
+    // Small always-on pill with the recording time and write rate while
+    // recording is live. Follows ExcludeOverlaysFromCapture like the
+    // notifications do. Corners only: "Top Left", "Top Right", "Bottom Left",
+    // "Bottom Right".
+    public bool ShowRecordingStatusOverlay { get; set; } = true;
+    public string RecordingStatusOverlayPosition { get; set; } = "Top Left";
     // Discord Rich Presence. Off by default: it publishes what you are playing
     // to anyone who can see your Discord profile, and that is a decision to be
     // asked for rather than assumed.

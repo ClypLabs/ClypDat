@@ -19,7 +19,7 @@
       <TextBlock Classes="settingsSectionDesc" Text="Choose what appears on screen while you play, and what you see and hear when a clip saves." />
     </StackPanel>
 
-    <StackPanel Classes="settingsGroup" IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Show clip save notifications|Hide notification overlays from screen capture|Hide overlays from screen capture|Show new clips after a session|new clips popup|game closes|Show clipping started overlay|Show auto-clip detected overlay|Show auto-clip failed overlay|Overlay position|Overlays}">
+    <StackPanel Classes="settingsGroup" IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Show clip save notifications|Hide notification overlays from screen capture|Hide overlays from screen capture|Show new clips after a session|new clips popup|game closes|Show clipping started overlay|Show auto-clip detected overlay|Show auto-clip failed overlay|Overlay position|Show recording status|Recording status position|Overlays}">
       <TextBlock Classes="settingsGroupLabel" Text="OVERLAYS" opconv:SettingsHighlight.Query="{Binding SettingsSearchText}" />
       <Border Classes="settingsGroupCard">
         <StackPanel>
@@ -39,7 +39,7 @@
             <Grid Classes="settingsRowGrid" ColumnDefinitions="*,Auto">
               <StackPanel Classes="settingsRowText">
                 <TextBlock Classes="settingsRowTitle" Text="Hide notification overlays from screen capture" opconv:SettingsHighlight.Query="{Binding SettingsSearchText}" />
-                <TextBlock Classes="settingsRowDesc" Text="Clip notifications stay on your screen but are left out of clips and Discord screenshare. Editor controls and playback state remain visible. Needs Windows 10 build 19041 or newer." />
+                <TextBlock Classes="settingsRowDesc" Text="Clip notifications and the recording status stay on your screen but are left out of clips and Discord screenshare. Editor controls and playback state remain visible. Needs Windows 10 build 19041 or newer." />
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding ExcludeOverlaysFromCapture}" OnContent="{x:Null}" OffContent="{x:Null}" />
             </Grid>
@@ -118,6 +118,48 @@
                     <StackPanel Orientation="Horizontal" Spacing="10">
                       <Border Width="40" Height="26" Background="{StaticResource AppBgBrush}" BorderBrush="{StaticResource EdgeStrongBrush}" BorderThickness="1" CornerRadius="4">
                         <Border Width="12" Height="6" Margin="3" CornerRadius="2" Background="{StaticResource AccentBrush}"
+                                HorizontalAlignment="{Binding Converter={x:Static opconv:OverlayPositionToHorizontalAlignmentConverter.Instance}}"
+                                VerticalAlignment="{Binding Converter={x:Static opconv:OverlayPositionToVerticalAlignmentConverter.Instance}}" />
+                      </Border>
+                      <TextBlock Text="{Binding Converter={x:Static opconv:OverlayPositionLabelConverter.Instance}}" VerticalAlignment="Center" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="settingsRowDivider" IsVisible="{Binding !IsSettingsSearchActive}" />
+
+          <Border Classes="settingsRow" IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Show recording status}">
+            <Grid Classes="settingsRowGrid" ColumnDefinitions="*,Auto">
+              <StackPanel Classes="settingsRowText">
+                <TextBlock Classes="settingsRowTitle" Text="Show recording status" opconv:SettingsHighlight.Query="{Binding SettingsSearchText}" />
+                <TextBlock Classes="settingsRowDesc" Text="A small, faint timer in a corner of your screen for as long as ClypDat is recording, with how fast it is writing video." />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowRecordingStatusOverlay}" OnContent="{x:Null}" OffContent="{x:Null}" />
+            </Grid>
+          </Border>
+
+          <Border Classes="settingsRowDivider" IsVisible="{Binding !IsSettingsSearchActive}" />
+
+          <Border Classes="settingsRow static" IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Recording status position}">
+            <StackPanel Spacing="12">
+              <StackPanel Classes="settingsRowText">
+                <TextBlock Classes="settingsRowTitle" Text="Recording status position" opconv:SettingsHighlight.Query="{Binding SettingsSearchText}" />
+                <TextBlock Classes="settingsRowDesc" Text="Which corner of the screen you're playing on it sits in." />
+              </StackPanel>
+              <ListBox Classes="settingsPositionPicker" IsEnabled="{Binding ShowRecordingStatusOverlay}" ItemsSource="{Binding RecordingStatusOverlayPositions}" SelectedItem="{Binding SelectedRecordingStatusOverlayPosition}">
+                <ListBox.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <UniformGrid Columns="2" />
+                  </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <Border Width="40" Height="26" Background="{StaticResource AppBgBrush}" BorderBrush="{StaticResource EdgeStrongBrush}" BorderThickness="1" CornerRadius="4">
+                        <Border Width="8" Height="4" Margin="3" CornerRadius="2" Background="#F04452"
                                 HorizontalAlignment="{Binding Converter={x:Static opconv:OverlayPositionToHorizontalAlignmentConverter.Instance}}"
                                 VerticalAlignment="{Binding Converter={x:Static opconv:OverlayPositionToVerticalAlignmentConverter.Instance}}" />
                       </Border>

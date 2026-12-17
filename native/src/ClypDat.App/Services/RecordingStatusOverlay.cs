@@ -1,0 +1,128 @@
+using System.Globalization;
+using Avalonia;
+
+namespace ClypDat.App.Services;
+
+internal readonly record struct RecordingStatusSnapshot(bool Live, TimeSpan Elapsed, double? BytesPerSecond);
+
+// How long recording has been live and how fast the encoder is producing data,
+// from the recording state and the cumulative byte counter in capture health.
+// A short drop out of the live state (worker recovery, a display change) keeps
+// the timer running; a longer one, or recording being switched off, restarts it.
+internal sealed class RecordingStatusTracker
+{
+    internal static readonly TimeSpan ResumeGrace = TimeSpan.FromSeconds(15);
+    // Health arrives about once a second; a rate older than this is not shown.
+    internal static readonly TimeSpan RateLifetime = TimeSpan.FromSeconds(5);
+    private const double Smoothing = 0.5, MinimumSampleSeconds = 0.2;
+
+    private DateTime? _startedUtc, _lastLiveUtc;
+    private bool _live;
+    private long _lastBytes = -1;
+    private DateTime _lastBytesUtc, _rateUtc;
+    private double? _rate;
+
+    public void Reset()
+    {
+        _startedUtc = _lastLiveUtc = null;
+        _live = false;
+        _rate = null;
+        _lastBytes = -1;
+    }
+
+    public void SetLive(bool live, DateTime nowUtc)
+    {
+        if (live)
+        {
+            if (_startedUtc is null || (!_live && _lastLiveUtc is { } last && nowUtc - last > ResumeGrace))
+            {
+                _startedUtc = nowUtc;
+                _rate = null;
+            }
+            _lastLiveUtc = nowUtc;
+        }
+        else if (_live) _lastLiveUtc = nowUtc;
+        _live = live;
+    }
+
+    public void Sample(long encodedBytes, DateTime sampleUtc)
+    {
+        // A lower count means a new session, and a long gap would average over
+        // time nothing was recorded: either way the sample only sets a baseline.
+        if (_lastBytes >= 0 && encodedBytes >= _lastBytes)
+        {
+            var seconds = (sampleUtc - _lastBytesUtc).TotalSeconds;
+            // Repeats of one native sample (storage-only health updates) carry
+            // its timestamp, and would otherwise read as zero bytes written.
+            if (seconds < MinimumSampleSeconds) return;
+            if (seconds <= RateLifetime.TotalSeconds)
+            {
+                var instant = (encodedBytes - _lastBytes) / seconds;
+                _rate = _rate is { } previous ? previous + (instant - previous) * Smoothing : instant;
+                _rateUtc = sampleUtc;
+            }
+        }
+        _lastBytes = encodedBytes;
+        _lastBytesUtc = sampleUtc;
+    }
+
+    public RecordingStatusSnapshot Snapshot(DateTime nowUtc)
+    {
+        if (_live) _lastLiveUtc = nowUtc;
+        var elapsed = _startedUtc is { } started && nowUtc > started ? nowUtc - started : TimeSpan.Zero;
+        var rate = _rate is { } value && nowUtc - _rateUtc <= RateLifetime ? value : (double?)null;
+        return new RecordingStatusSnapshot(_live, elapsed, rate);
+    }
+}
+
+internal static class RecordingStatusFormat
+{
+    public static string Elapsed(TimeSpan elapsed) => ClipDurationFormatter.Format(TimeSpan.FromSeconds(Math.Floor(elapsed.TotalSeconds)));
+
+    // Decimal units, as encoder bitrates are quoted.
+    public static string Rate(double bytesPerSecond)
+    {
+        var value = Math.Max(0, bytesPerSecond);
+        if (value < 1_000_000) return $"{Math.Round(value / 1000).ToString("0", CultureInfo.InvariantCulture)} KB/s";
+        var megabytes = value / 1_000_000;
+        return megabytes < 10
+            ? $"{megabytes.ToString("0.0", CultureInfo.InvariantCulture)} MB/s"
+            : $"{Math.Round(megabytes).ToString("0", CultureInfo.InvariantCulture)} MB/s";
+    }
+
+    public static string Text(RecordingStatusSnapshot snapshot)
+        => snapshot.BytesPerSecond is { } rate ? $"{Elapsed(snapshot.Elapsed)}  ·  {Rate(rate)}" : Elapsed(snapshot.Elapsed);
+
+    // The same text with every digit as a zero: the pill is sized to this, so
+    // it holds still while the digits tick over rather than resizing each second.
+    public static string WidthTemplate(string text)
+    {
+        var characters = text.ToCharArray();
+        for (var index = 0; index < characters.Length; index++)
+            if (char.IsAsciiDigit(characters[index])) characters[index] = '0';
+        return new string(characters);
+    }
+}
+
+internal static class RecordingStatusLayout
+{
+    internal const double InsetDips = 12;
+
+    public static ClipOverlayPlacement Corner(string? value) => ClipOverlayPlacementParser.Parse(value) switch
+    {
+        ClipOverlayPlacement.TopLeft or ClipOverlayPlacement.CenterLeft => ClipOverlayPlacement.TopLeft,
+        ClipOverlayPlacement.BottomLeft => ClipOverlayPlacement.BottomLeft,
+        ClipOverlayPlacement.BottomRight => ClipOverlayPlacement.BottomRight,
+        _ => ClipOverlayPlacement.TopRight
+    };
+
+    public static PixelPoint Position(PixelRect workArea, double scaling, ClipOverlayPlacement corner, int width, int height)
+    {
+        var inset = (int)Math.Round(InsetDips * Math.Clamp(scaling, 0.75, 4));
+        var left = corner is ClipOverlayPlacement.TopLeft or ClipOverlayPlacement.BottomLeft;
+        var top = corner is ClipOverlayPlacement.TopLeft or ClipOverlayPlacement.TopRight;
+        return new PixelPoint(
+            left ? workArea.X + inset : workArea.Right - inset - width,
+            top ? workArea.Y + inset : workArea.Bottom - inset - height);
+    }
+}
