@@ -5025,19 +5025,19 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     /// the placement, the clip and the frame height can all have changed since
     /// the last one.
     /// </summary>
-    internal SpotifyRenderSpec SelectedSpotifySpec(int width = 0, int height = 0) => new(
+    internal SpotifyRenderSpec SelectedSpotifySpec(int width = 0, int height = 0, RenderRange? range = null) => new(
         SpotifyTimelineSidecar.Load(Settings.LibraryFolder, SelectedVideoPath),
         string.IsNullOrWhiteSpace(_selectedSpotifyTrack) ? null : new SpotifyCard(_selectedSpotifyTrack, _selectedSpotifyArtist,
             _selectedSpotifyAlbum, _selectedSpotifyDurationMs is { } d ? TimeSpan.FromMilliseconds(d) : null, null, _selectedSpotifyArtPath),
         width > 0 ? width : ActiveCropRect?.Width ?? SelectedSourceWidth,
         height > 0 ? height : ActiveCropRect?.Height ?? SelectedSourceHeight,
-        TrimStart.TotalSeconds, ExportDuration.TotalSeconds, ClipSpeed, Settings.SpotifyOverlayPosition, SpotifyOverlayCardRenderer.ResolveFont(),
+        (range ?? TrimRange).Start.TotalSeconds, RenderDuration(range ?? TrimRange).TotalSeconds, ClipSpeed, Settings.SpotifyOverlayPosition, SpotifyOverlayCardRenderer.ResolveFont(),
         Settings.SpotifyOverlayDynamicBackground, SpotifyOverlayTransform);
 
-    internal SpotifyRenderSpec? CaptureSpotifyRenderSpec()
+    internal SpotifyRenderSpec? CaptureSpotifyRenderSpec(RenderRange? range = null)
     {
         if (!Settings.SpotifyOverlayEnabled || !SpotifyOverlayLayerVisible || !HasEditableSpotifyOverlay) return null;
-        var spec = SelectedSpotifySpec();
+        var spec = SelectedSpotifySpec(range: range);
         return spec.Timeline is null && spec.LegacyCard is null ? null : spec;
     }
 
@@ -5049,15 +5049,15 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     /// <summary>What the captured overlays would burn as, or null when neither
     /// is showing. Reads the corrected manifest, never the sidecar directly.</summary>
-    internal ClipOverlayBurnSpec? CaptureOverlayBurnSpec()
+    internal ClipOverlayBurnSpec? CaptureOverlayBurnSpec(RenderRange? range = null)
     {
         var camera = HasCameraOverlayLayer && CameraOverlayLayerVisible ? _selectedOverlayManifest.Camera : null;
         var peripherals = HasPeripheralOverlayLayer && PeripheralOverlayLayerVisible ? _selectedOverlayManifest.Peripherals : null;
         if (camera is null && peripherals is null) return null;
-        var end = TrimEnd > TrimStart ? TrimEnd : Duration;
+        var span = range ?? TrimRange;
         return new(Settings.LibraryFolder, camera, CameraOverlayTransform, peripherals, PeripheralOverlayTransform,
             peripherals is null ? null : ClipInputIndex.Load(Settings.LibraryFolder, peripherals),
-            TrimStart.TotalSeconds, end.TotalSeconds, ClipSpeed);
+            span.Start.TotalSeconds, span.End.TotalSeconds, ClipSpeed);
     }
 
     /// <summary>
@@ -5065,15 +5065,16 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     /// Sizes are the OUTPUT frame's, because overlays join the filter graph
     /// after the crop and after Share's downscale.
     /// </summary>
-    public async Task<ClipOverlayRender?> PrepareOverlayRenderAsync(int width, int height, CancellationToken token)
+    public async Task<ClipOverlayRender?> PrepareOverlayRenderAsync(int width, int height, CancellationToken token, RenderRange? range = null)
     {
         var texts = TextEffects.ToArray();
         var blurs = BlurEffects.ToArray();
-        var start = TrimStart.TotalSeconds;
-        var end = (TrimEnd > TrimStart ? TrimEnd : Duration).TotalSeconds;
+        var span = range ?? TrimRange;
+        var start = span.Start.TotalSeconds;
+        var end = span.End.TotalSeconds;
         var speed = ClipSpeed;
-        var spec = CaptureOverlayBurnSpec();
-        var spotifySpec = CaptureSpotifyRenderSpec();
+        var spec = CaptureOverlayBurnSpec(span);
+        var spotifySpec = CaptureSpotifyRenderSpec(span);
         var effects = await TimedEffectRender.PrepareAsync(texts, blurs, start, end, speed, width, height, token);
         SpotifyOverlayAnimation? spotify = null;
         try
@@ -9262,18 +9263,19 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     // The actual length of what BuildExportArguments will encode - used by the
     // export progress popup to turn ffmpeg's "out_time" into a percentage.
-    public TimeSpan ExportDuration
-    {
-        get
-        {
-            var end = TrimEnd > TrimStart ? TrimEnd : Duration;
-            // Clip speed shortens (or lengthens) the encode, and the export
-            // progress popup divides ffmpeg's out_time by this - leave the speed
-            // out and a 2x export reports 200% and sits there.
-            return TimeSpan.FromSeconds(ClipRenderFilters.AdjustDuration(
-                Math.Max(0.1, (end - TrimStart).TotalSeconds), ClipSpeed));
-        }
-    }
+    public TimeSpan ExportDuration => RenderDuration(TrimRange);
+
+    // Clip speed shortens (or lengthens) the encode, and the export progress
+    // popup divides ffmpeg's out_time by this - leave the speed out and a 2x
+    // export reports 200% and sits there.
+    internal TimeSpan RenderDuration(RenderRange range) => TimeSpan.FromSeconds(ClipRenderFilters.AdjustDuration(
+        Math.Max(0.1, (range.End - range.Start).TotalSeconds), ClipSpeed));
+
+    /// <summary>The source span a render covers. Share can send the whole clip
+    /// even when the editor has a trim set.</summary>
+    public readonly record struct RenderRange(TimeSpan Start, TimeSpan End);
+    internal RenderRange TrimRange => new(TrimStart, TrimEnd > TrimStart ? TrimEnd : Duration);
+    internal RenderRange WholeClipRange => new(TimeSpan.Zero, Duration);
 
     // Save Trim's variant of BuildExportArguments: keeps every audio stream
     // discrete (Game Audio / Chat Audio / Microphone, titles included) instead
@@ -9473,11 +9475,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     // bitrateScale exists for the "must not exceed the cap" retry: if an
     // encode lands over target, the caller re-runs with a proportionally
     // smaller budget rather than hoping a fixed safety margin was enough.
-    public IReadOnlyList<string> BuildShareArguments(string outputPath, long targetBytes, ShareEncoderTier tier = ShareEncoderTier.Nvenc, bool useAv1 = true, double bitrateScale = 1.0, bool useAdvancedNvenc = true, ClipOverlayRender? overlays = null)
+    public IReadOnlyList<string> BuildShareArguments(string outputPath, long targetBytes, ShareEncoderTier tier = ShareEncoderTier.Nvenc, bool useAv1 = true, double bitrateScale = 1.0, bool useAdvancedNvenc = true, ClipOverlayRender? overlays = null, RenderRange? range = null)
     {
-        var startSeconds = Math.Max(0, TrimStart.TotalSeconds);
-        var end = TrimEnd > TrimStart ? TrimEnd : Duration;
-        var durationSeconds = Math.Max(0.1, (end - TrimStart).TotalSeconds);
+        var span = range ?? TrimRange;
+        var startSeconds = Math.Max(0, span.Start.TotalSeconds);
+        var durationSeconds = Math.Max(0.1, (span.End - span.Start).TotalSeconds);
         // The size cap is a bitrate budget over the length of the FILE THAT COMES
         // OUT, at the dimensions it comes out at. A 2x clip is half as long and a
         // 9:16 crop is a fraction of the pixels, so feeding the source numbers

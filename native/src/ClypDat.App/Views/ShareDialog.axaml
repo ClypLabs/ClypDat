@@ -35,19 +35,23 @@
         </Border>
 
         <StackPanel Margin="28,24,28,28" Spacing="18">
+          <!-- Only shown once the trim handles have actually been moved
+               (UpdateTrimmedOption); an untrimmed clip has one length. -->
+          <StackPanel x:Name="ShareLengthGroup" Spacing="10" IsVisible="False">
+            <TextBlock Text="Choose a clip length" Foreground="{StaticResource Text_93A6B8}" FontSize="13" FontWeight="Bold" />
+            <StackPanel Orientation="Horizontal" Spacing="1">
+              <RadioButton x:Name="ShareLengthOriginal" Classes="sizePill" GroupName="ShareLength" Content="Original" Padding="8,10" CornerRadius="7,0,0,7" Click="Length_OnClick"
+                           ToolTip.Tip="The whole recording, ignoring the trim." />
+              <RadioButton x:Name="ShareLengthTrimmed" Classes="sizePill" GroupName="ShareLength" Content="Trimmed" Padding="8,10" CornerRadius="0,7,7,0" IsChecked="True" Click="Length_OnClick" />
+            </StackPanel>
+          </StackPanel>
           <StackPanel Spacing="10">
             <TextBlock Text="Choose a file size" Foreground="{StaticResource Text_93A6B8}" FontSize="13" FontWeight="Bold" />
             <!-- 10 MB is Discord's free-tier cap, 20 MB suits smaller chat
                  uploads, 50 MB Nitro Basic, and 100 MB covers most others. -->
             <StackPanel Orientation="Horizontal" Spacing="1">
               <RadioButton x:Name="ShareSizeOriginal" Classes="sizePill" GroupName="ShareSize" Content="Original" Tag="0" Padding="8,10" CornerRadius="7,0,0,7" Click="SizePreset_OnClick"
-                           ToolTip.Tip="Sends the clip file exactly as it is on disk. No encode, and no trim - drag it and the whole recording goes." />
-              <!-- Only shown once the trim handles have actually been moved
-                   (UpdateTrimmedOption). Every capped preset already encodes
-                   the trimmed range; this is the same encode with no size cap,
-                   which is the one thing Original cannot do. -->
-              <RadioButton x:Name="ShareSizeTrimmed" Classes="sizePill" GroupName="ShareSize" Content="Trimmed" Padding="8,10" CornerRadius="0" IsVisible="False" Click="SizePreset_OnClick"
-                           ToolTip.Tip="Just the trimmed range, kept at the clip's own resolution and frame rate. No size cap." />
+                           ToolTip.Tip="No size cap. The whole clip goes as the file on disk, with no encode; a trimmed range is encoded at the clip's own resolution and frame rate." />
               <RadioButton x:Name="ShareSize10" Classes="sizePill" GroupName="ShareSize" Content="10 MB" Tag="10" Padding="8,10" CornerRadius="0" Click="SizePreset_OnClick" />
               <RadioButton x:Name="ShareSize20" Classes="sizePill" GroupName="ShareSize" Content="20 MB" Tag="20" Padding="8,10" CornerRadius="0" Click="SizePreset_OnClick" />
               <RadioButton x:Name="ShareSize50" Classes="sizePill" GroupName="ShareSize" Content="50 MB" Tag="50" Padding="8,10" CornerRadius="0" Click="SizePreset_OnClick" />

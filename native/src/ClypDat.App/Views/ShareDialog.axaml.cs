@@ -291,16 +291,44 @@ public partial class ShareDialog : Window
     {
     }
 
-    // The pill only exists while there is a trim to send, so a clip nobody
-    // has trimmed still shows the original six.
+    // The length row only exists while there is a trim to send, so a clip
+    // nobody has trimmed keeps the single size row, sending the original.
     private void UpdateTrimmedOption()
     {
         // Same 50ms epsilon as SaveTrimToOriginalAsync's guard: the handles
         // land on whole frames, so an untouched trim is never bit-exact.
         var trimEnd = _viewModel.TrimEnd > _viewModel.TrimStart ? _viewModel.TrimEnd : _viewModel.Duration;
-        ShareSizeTrimmed.IsVisible = _viewModel.Duration > TimeSpan.Zero
+        _trimmed = _viewModel.Duration > TimeSpan.Zero
             && (_viewModel.TrimStart > TimeSpan.FromMilliseconds(50)
                 || trimEnd < _viewModel.Duration - TimeSpan.FromMilliseconds(50));
+        ShareLengthGroup.IsVisible = _trimmed;
+        if (_trimmed || GetLinkOnOpen) return;
+        ShareSizeOriginal.IsChecked = true;
+        PrepareOriginalShare();
+    }
+
+    private bool _trimmed;
+    private bool SendsWholeClip => !_trimmed || ShareLengthOriginal.IsChecked == true;
+    private MainWindowViewModel.RenderRange ShareRange => _trimmed && SendsWholeClip ? _viewModel.WholeClipRange : _viewModel.TrimRange;
+
+    // A new length redoes whichever size is already picked; with none picked
+    // yet there is nothing to prepare.
+    private void Length_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (ShareSizeCustom.IsChecked == true)
+        {
+            if (_hasEncodeSelection) StartSizedShare(_lastTargetBytes);
+            return;
+        }
+        foreach (var radio in new[] { ShareSizeOriginal, ShareSize10, ShareSize20, ShareSize50, ShareSize100 })
+            if (radio.IsChecked == true) { SizePreset_OnClick(radio, e); return; }
+    }
+
+    private void StartSizedShare(long targetBytes)
+    {
+        _lastTargetBytes = targetBytes;
+        _hasEncodeSelection = true;
+        _ = StartShareEncodeAsync(targetBytes);
     }
 
     private void SizePreset_OnClick(object? sender, RoutedEventArgs e)
@@ -314,29 +342,22 @@ public partial class ShareDialog : Window
             ShareCustomSizeBox.Focus();
             return; // Wait for Enter - free-entry MB value, nothing to encode yet.
         }
-        if (ReferenceEquals(radio, ShareSizeTrimmed))
-        {
-            // Zero target is the no-size-cap path through BuildShareArguments:
-            // source resolution and fps, a quality target instead of a bitrate
-            // ceiling, and the trim applied like every other encode here.
-            _lastTargetBytes = 0;
-            _hasEncodeSelection = true;
-            _ = StartShareEncodeAsync(0);
-            return;
-        }
         if (radio.Tag is string tagText && double.TryParse(tagText, out var mb))
         {
-            _lastTargetBytes = MegabytesToTargetBytes(mb);
-            if (_lastTargetBytes == 0)
+            var targetBytes = MegabytesToTargetBytes(mb);
+            if (targetBytes == 0 && SendsWholeClip)
             {
                 // Set target first, so AV1 change cannot restart encoding.
+                _lastTargetBytes = 0;
                 _hasEncodeSelection = false;
                 ShareAv1Toggle.IsChecked = false;
                 PrepareOriginalShare();
                 return;
             }
-            _hasEncodeSelection = true;
-            _ = StartShareEncodeAsync(_lastTargetBytes);
+            // Zero target with a trim is the no-size-cap path through
+            // BuildShareArguments: source resolution and fps, a quality target
+            // instead of a bitrate ceiling, and just the trimmed range.
+            StartSizedShare(targetBytes);
         }
     }
 
@@ -349,9 +370,7 @@ public partial class ShareDialog : Window
         if (double.TryParse(ShareCustomSizeBox.Text, out var mb) && double.IsFinite(mb) && mb >= 0.1 && mb <= 1_000_000)
         {
             _linkAfterEncode = false;
-            _lastTargetBytes = MegabytesToTargetBytes(mb);
-            _hasEncodeSelection = true;
-            _ = StartShareEncodeAsync(_lastTargetBytes);
+            StartSizedShare(MegabytesToTargetBytes(mb));
         }
         else
         {
@@ -481,13 +500,14 @@ public partial class ShareDialog : Window
         ShareProgressPercentText.Text = "0%";
         ShareProgressEtaText.IsVisible = false;
         ShareStatusText.Text = _linkAfterEncode ? "Encoding as H.264 for the link..."
-            : targetBytes > 0 ? "Encoding..." : "Encoding the trimmed range...";
+            : targetBytes > 0 || SendsWholeClip ? "Encoding..." : "Encoding the trimmed range...";
         UpdateLinkButton();
 
         try
         {
-            using var overlayRenders = new ClipOverlayRenderCache(_viewModel.PrepareOverlayRenderAsync);
-            var exportDuration = _viewModel.ExportDuration;
+            var range = ShareRange;
+            using var overlayRenders = new ClipOverlayRenderCache((width, height, token) => _viewModel.PrepareOverlayRenderAsync(width, height, token, range));
+            var exportDuration = _viewModel.RenderDuration(range);
             // Restarted per attempt (CPU fallback, size retry) - each one is a
             // fresh encode at a different speed, so carrying the previous
             // one's elapsed time over would make the estimate nonsense.
@@ -522,7 +542,7 @@ public partial class ShareDialog : Window
                     crop?.Width ?? _viewModel.SelectedSourceWidth, crop?.Height ?? _viewModel.SelectedSourceHeight,
                     _viewModel.SelectedSourceFps, targetBytes, useAv1);
                 var overlays = await overlayRenders.GetAsync(output.Width, output.Height, cts.Token);
-                return await MainWindow.RunProcessWithProgressAsync("ffmpeg", _viewModel.BuildShareArguments(tempPath, targetBytes, tier, useAv1, bitrateScale, useAdvancedNvenc, overlays), exportDuration, progress, cts.Token, background: true);
+                return await MainWindow.RunProcessWithProgressAsync("ffmpeg", _viewModel.BuildShareArguments(tempPath, targetBytes, tier, useAv1, bitrateScale, useAdvancedNvenc, overlays, range), exportDuration, progress, cts.Token, background: true);
             }
 
             // Walks NVENC -> AMD AMF -> Intel QSV -> CPU from wherever `tier`
