@@ -212,7 +212,7 @@
       </Border>
     </StackPanel>
 
-    <StackPanel Classes="settingsGroup" IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Credit|Contributor|Arashii|iPixelGalaxy|Spikerko|Corpsehusk|Logo Artist}">
+    <StackPanel Classes="settingsGroup" IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Credit|Contributor|Arashii|iPixelGalaxy|Corpsehusk|Logo Artist}">
       <TextBlock Classes="settingsGroupLabel" Text="CREDITS" />
       <TextBlock Classes="settingsGroupDesc" Text="People who contributed to ClypDat." />
       <Border Classes="settingsGroupCard">
@@ -243,20 +243,6 @@
                 <StackPanel Spacing="3" VerticalAlignment="Center">
                   <TextBlock Text="iPixelGalaxy" Classes="settingsRowTitle" />
                   <TextBlock Text="Co-creator &amp; UX lead" Classes="creditRole" />
-                </StackPanel>
-              </StackPanel>
-            </Button>
-            <Button Classes="creditCard" Margin="0,0,12,12" Tag="https://github.com/Spikerko" Click="CreditCard_OnClick">
-              <StackPanel Orientation="Horizontal" Spacing="12">
-                <Border Width="54" Height="54" CornerRadius="27" ClipToBounds="True" Background="{StaticResource SurfaceRaisedBrush}">
-                  <Grid>
-                    <Image x:Name="SpikerkoAvatar" Stretch="UniformToFill" />
-                    <TextBlock x:Name="SpikerkoInitials" Text="S" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="{StaticResource TextSubtleBrush}" />
-                  </Grid>
-                </Border>
-                <StackPanel Spacing="3" VerticalAlignment="Center">
-                  <TextBlock Text="Spikerko" Classes="settingsRowTitle" />
-                  <TextBlock Text="Contributor" Classes="creditRole" />
                 </StackPanel>
               </StackPanel>
             </Button>

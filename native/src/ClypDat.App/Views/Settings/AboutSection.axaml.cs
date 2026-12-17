@@ -44,8 +44,7 @@ public sealed partial class AboutSection : UserControl
         _avatars =
         [
             new("https://github.com/Stormanzanii.png", ArashiiAvatar, ArashiiInitials),
-            new("https://github.com/iPixelGalaxy.png", IPixelGalaxyAvatar, IPixelGalaxyInitials),
-            new("https://github.com/Spikerko.png", SpikerkoAvatar, SpikerkoInitials)
+            new("https://github.com/iPixelGalaxy.png", IPixelGalaxyAvatar, IPixelGalaxyInitials)
         ];
     }
 
