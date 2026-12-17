@@ -15,7 +15,8 @@ public sealed partial class MainWindow
     private static bool AffectsRecordingStatusOverlay(string? propertyName) => propertyName is
         nameof(MainWindowViewModel.IsRecordingLive) or nameof(MainWindowViewModel.IsReplayRecording)
         or nameof(MainWindowViewModel.ShowRecordingStatusOverlay) or nameof(MainWindowViewModel.SelectedRecordingStatusOverlayPosition)
-        or nameof(MainWindowViewModel.ExcludeOverlaysFromCapture) or nameof(MainWindowViewModel.ActiveGameDetection);
+        or nameof(MainWindowViewModel.ExcludeOverlaysFromCapture) or nameof(MainWindowViewModel.ActiveGameDetection)
+        or nameof(MainWindowViewModel.IsEffectiveDesktopCapture) or nameof(MainWindowViewModel.SelectedDesktopMonitor);
 
     private void SampleRecordingStatus(ReplayCaptureHealth health)
     {
@@ -49,7 +50,10 @@ public sealed partial class MainWindow
         try
         {
             var text = RecordingStatusFormat.Text(_recordingStatusTracker.Snapshot(now));
-            var target = ClipOverlayTargeting.Resolve(ClipOverlayHints());
+            var capturingDesktop = _activeReplayConfigSnapshot is { } active
+                ? string.Equals(active.CaptureSource, "Desktop", StringComparison.OrdinalIgnoreCase)
+                : model.IsEffectiveDesktopCapture;
+            var target = ClipOverlayTargeting.Resolve(RecordingStatusLayout.Hints(ClipOverlayHints(), capturingDesktop));
             var corner = RecordingStatusLayout.Corner(model.SelectedRecordingStatusOverlayPosition);
             var exclude = model.ExcludeOverlaysFromCapture;
             var key = $"{text}|{target.DeviceName}|{target.WorkArea}|{target.Scaling}|{corner}|{exclude}|{target.Window}";

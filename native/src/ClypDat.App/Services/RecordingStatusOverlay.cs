@@ -116,6 +116,13 @@ internal static class RecordingStatusLayout
         _ => ClipOverlayPlacement.TopRight
     };
 
+    // Recording the desktop means recording a monitor, so the pill goes on
+    // that monitor even when a detected game is open on another one.
+    public static ClipOverlayTargetHints Hints(ClipOverlayTargetHints hints, bool capturingDesktop)
+        => capturingDesktop && (!string.IsNullOrWhiteSpace(hints.CaptureMonitorDeviceName) || !string.IsNullOrWhiteSpace(hints.DesktopMonitorDeviceName))
+            ? hints with { GameWindow = 0, CaptureWindow = 0 }
+            : hints;
+
     public static PixelPoint Position(PixelRect workArea, double scaling, ClipOverlayPlacement corner, int width, int height)
     {
         var inset = (int)Math.Round(InsetDips * Math.Clamp(scaling, 0.75, 4));

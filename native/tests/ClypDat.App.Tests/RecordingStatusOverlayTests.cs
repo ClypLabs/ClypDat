@@ -21,6 +21,30 @@ public sealed class RecordingStatusOverlayTests
     }
 
     [Fact]
+    public void DesktopRecordingTargetsTheRecordedMonitorOverADetectedGame()
+    {
+        var hints = new ClipOverlayTargetHints(GameWindow: 42, CaptureMonitorDeviceName: @"\\.\DISPLAY2");
+        var monitors = new FakeMonitors();
+        Assert.Equal(@"\\.\DISPLAY2", ClipOverlayTargeting.Resolve(RecordingStatusLayout.Hints(hints, capturingDesktop: true), monitors).DeviceName);
+        Assert.Equal(@"\\.\DISPLAY1", ClipOverlayTargeting.Resolve(RecordingStatusLayout.Hints(hints, capturingDesktop: false), monitors).DeviceName);
+    }
+
+    [Fact]
+    public void DesktopRecordingFallsBackToTheConfiguredMonitor()
+    {
+        var hints = new ClipOverlayTargetHints(GameWindow: 42, DesktopMonitorDeviceName: @"\\.\DISPLAY2");
+        Assert.Equal(@"\\.\DISPLAY2", ClipOverlayTargeting.Resolve(RecordingStatusLayout.Hints(hints, capturingDesktop: true), new FakeMonitors()).DeviceName);
+    }
+
+    private sealed class FakeMonitors : IClipOverlayMonitors
+    {
+        private static ClipOverlayMonitor Monitor(string name, int x) => new(name, new PixelRect(x, 0, 1920, 1080), new PixelRect(x, 0, 1920, 1040), 1.0);
+        public ClipOverlayMonitor? FromWindow(nint window) => window == 42 ? Monitor(@"\\.\DISPLAY1", 0) : null;
+        public ClipOverlayMonitor? FromDeviceName(string deviceName) => deviceName == @"\\.\DISPLAY2" ? Monitor(deviceName, 1920) : null;
+        public ClipOverlayMonitor Primary() => Monitor(@"\\.\DISPLAY1", 0);
+    }
+
+    [Fact]
     public void InsetScalesWithTheMonitor()
     {
         var position = RecordingStatusLayout.Position(new PixelRect(0, 0, 3840, 2160), 2.0, ClipOverlayPlacement.BottomRight, 200, 44);
