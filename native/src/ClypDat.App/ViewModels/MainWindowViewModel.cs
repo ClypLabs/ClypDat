@@ -1482,6 +1482,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     public string RecordingDetail => _recordingPresentation.Detail;
     public string RecordingDotColor => _recordingPresentation.DotColor;
     public bool RecordingDotVisible => _recordingPresentation.DotColor != "Transparent";
+    public bool IsRecordingLive => _recordingPresentation.Flash;
     public double RecordingDotOpacity => !_recordingPresentation.Flash || _recordingDotBright ? 1 : 0.15;
     private void RefreshRecordingPresentation()
     {
@@ -1503,6 +1504,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(RecordingDotColor));
         OnPropertyChanged(nameof(RecordingDotVisible));
         OnPropertyChanged(nameof(RecordingDotOpacity));
+        OnPropertyChanged(nameof(IsRecordingLive));
     }
 
     public string RecorderStatus

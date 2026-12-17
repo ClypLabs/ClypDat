@@ -337,11 +337,19 @@ internal static class AppThemeService
     /// holds it.</summary>
     public static WindowIcon CreateWindowIcon()
     {
-        using var asset = AssetLoader.Open(new Uri($"avares://ClypDat/Assets/{(UseClassicLogo ? "clypdat-classic.ico" : "clypdat-icon.ico")}"));
-        var copy = new MemoryStream();
-        asset.CopyTo(copy);
-        copy.Position = 0;
+        var copy = new MemoryStream(LoadIconBytes());
         return new WindowIcon(copy);
+    }
+
+    public static WindowIcon CreateTrayIcon(bool recording) =>
+        recording ? new WindowIcon(new MemoryStream(TrayIconBadge.AddRecordingDot(LoadIconBytes()))) : CreateWindowIcon();
+
+    private static byte[] LoadIconBytes()
+    {
+        using var asset = AssetLoader.Open(new Uri($"avares://ClypDat/Assets/{(UseClassicLogo ? "clypdat-classic.ico" : "clypdat-icon.ico")}"));
+        using var copy = new MemoryStream();
+        asset.CopyTo(copy);
+        return copy.ToArray();
     }
 
     /// <summary>Switches every in-app logo in place. The resources are dynamic,

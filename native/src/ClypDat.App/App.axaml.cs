@@ -22,6 +22,7 @@ public sealed partial class App : Application
     private static string? _windowsFontsPath;
     private static string[]? _windowsFontFiles;
     private TrayIcon? _trayIcon;
+    private bool _trayShowsRecording;
     private MainWindow? _mainWindow;
     private ServerTrayMenuRenderer? _serverTrayMenuRenderer;
     private int _installerShutdownRequested;
@@ -326,7 +327,7 @@ public sealed partial class App : Application
     {
         AppThemeService.SetClassicLogo(this, classic);
         if (_mainWindow is not null) _mainWindow.Icon = AppThemeService.CreateWindowIcon();
-        if (_trayIcon is not null) _trayIcon.Icon = AppThemeService.CreateWindowIcon();
+        if (_trayIcon is not null) _trayIcon.Icon = AppThemeService.CreateTrayIcon(_trayShowsRecording);
         // A pinned taskbar button draws its shortcut's icon, not the window's.
         _ = Task.Run(() => ShortcutIconService.Apply(classic));
     }
@@ -436,6 +437,8 @@ public sealed partial class App : Application
             string.Equals(Path.GetFileNameWithoutExtension(path), name, StringComparison.OrdinalIgnoreCase));
     }
 
+    private static string TrayToolTip(bool recording) => recording ? "ClypDat - Recording" : "ClypDat";
+
     private void InitializeTrayIcon()
     {
         if (_mainWindow is null) return;
@@ -457,15 +460,28 @@ public sealed partial class App : Application
                     desktop.Shutdown();
                 }
             };
+            var viewModel = _mainWindow.DataContext as MainWindowViewModel;
+            _trayShowsRecording = viewModel?.IsRecordingLive == true;
             _trayIcon = new TrayIcon
             {
-                Icon = AppThemeService.CreateWindowIcon(),
-                ToolTipText = "ClypDat",
+                Icon = AppThemeService.CreateTrayIcon(_trayShowsRecording),
+                ToolTipText = TrayToolTip(_trayShowsRecording),
                 Menu = new NativeMenu { Items = { openItem, settingsItem, quitItem } }
             };
             _trayIcon.Clicked += (_, _) => RestoreMainWindow();
             // Avalonia only creates the native icon for tray icons registered on the Application.
             TrayIcon.SetIcons(this, [_trayIcon]);
+            if (viewModel is not null)
+            {
+                viewModel.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName != nameof(MainWindowViewModel.IsRecordingLive) || _trayIcon is null
+                        || viewModel.IsRecordingLive == _trayShowsRecording) return;
+                    _trayShowsRecording = viewModel.IsRecordingLive;
+                    _trayIcon.Icon = AppThemeService.CreateTrayIcon(_trayShowsRecording);
+                    _trayIcon.ToolTipText = TrayToolTip(_trayShowsRecording);
+                };
+            }
         }
         catch (Exception error)
         {
