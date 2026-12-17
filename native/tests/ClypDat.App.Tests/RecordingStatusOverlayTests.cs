@@ -218,6 +218,7 @@ public sealed class RecordingStatusOverlayRenderTests
     // middle of the capitals. It has to match the pill's middle, and the dot's.
     [Theory]
     [Trait("Category", "IsolatedSTA")]
+    [InlineData(0.75)]
     [InlineData(1.0)]
     [InlineData(1.5)]
     [InlineData(2.0)]
@@ -234,6 +235,71 @@ public sealed class RecordingStatusOverlayRenderTests
             Assert.True(Math.Abs(text - centre) <= 0.5, $"text middle {text:F2} vs pill middle {centre:F2} at {scale}x");
             Assert.True(Math.Abs(dot - centre) <= 0.5, $"dot middle {dot:F2} vs pill middle {centre:F2} at {scale}x");
         }, TimeSpan.FromSeconds(30), "Rendering the recording status pill timed out.");
+    }
+
+    // The opacity percentage is a TextBlock centred on the slider by its line
+    // box, which only centres the digits if the font's line box is balanced
+    // around them. Measured from the glyph outline, not assumed.
+    [Fact]
+    [Trait("Category", "IsolatedSTA")]
+    public void PercentLabelDigitsSitOnItsLineBoxCentre()
+    {
+        AvaloniaTestThread.Run(() =>
+        {
+            var font = new Avalonia.Media.FontFamily("fonts:Inter#Inter, $Default");
+            var typeface = new Avalonia.Media.Typeface(font, weight: Avalonia.Media.FontWeight.SemiBold);
+            var text = new Avalonia.Media.FormattedText("100%", System.Globalization.CultureInfo.InvariantCulture,
+                Avalonia.Media.FlowDirection.LeftToRight, typeface, 11.5, Avalonia.Media.Brushes.White);
+            var digit = new Avalonia.Media.FormattedText("0", System.Globalization.CultureInfo.InvariantCulture,
+                Avalonia.Media.FlowDirection.LeftToRight, typeface, 11.5, Avalonia.Media.Brushes.White);
+            var ink = digit.BuildGeometry(new Avalonia.Point(0, 0))!.Bounds;
+            var capMiddle = (ink.Top + ink.Bottom) / 2;
+            // 2x is the finest scale it is drawn at; half a device pixel there.
+            Assert.True(Math.Abs(capMiddle - text.Height / 2) <= 0.25, $"digit middle {capMiddle:F2} vs line box middle {text.Height / 2:F2}");
+        }, TimeSpan.FromSeconds(30), "Measuring the percentage label timed out.");
+    }
+
+    [Theory]
+    [Trait("Category", "IsolatedSTA")]
+    [InlineData("Top Left", true, true)]
+    [InlineData("Top Right", false, true)]
+    [InlineData("Bottom Left", true, false)]
+    [InlineData("Bottom Right", false, false)]
+    public void PreviewDrawsThePillInTheChosenCorner(string position, bool left, bool top)
+    {
+        AvaloniaTestThread.Run(() =>
+        {
+            var preview = new ClypDat.App.Controls.RecordingStatusPreview { Position = position, Width = 288, Height = 162 };
+            var window = new Avalonia.Controls.Window { Content = preview, SizeToContent = Avalonia.Controls.SizeToContent.WidthAndHeight };
+            window.Show();
+            try
+            {
+                window.UpdateLayout();
+                using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize(288, 162));
+                bitmap.Render(preview);
+                var pixels = new byte[288 * 162 * 4];
+                unsafe
+                {
+                    fixed (byte* pointer = pixels)
+                    {
+                        using var buffer = new Avalonia.Platform.LockedFramebuffer((nint)pointer, new Avalonia.PixelSize(288, 162), 288 * 4, new Avalonia.Vector(96, 96),
+                            Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul, null);
+                        bitmap.CopyPixels(buffer);
+                    }
+                }
+                double sumX = 0, sumY = 0; var count = 0;
+                for (var y = 0; y < 162; y++)
+                for (var x = 0; x < 288; x++)
+                {
+                    var index = (y * 288 + x) * 4;
+                    if (pixels[index + 2] > 180 && pixels[index + 1] < 110 && pixels[index] < 120) { sumX += x; sumY += y; count++; }
+                }
+                Assert.True(count > 4, "no red recording dot drawn");
+                Assert.Equal(left, sumX / count < 144);
+                Assert.Equal(top, sumY / count < 81);
+            }
+            finally { window.Close(); }
+        }, TimeSpan.FromSeconds(30), "Rendering the recording status preview timed out.");
     }
 
     // Rows whose strongest ink reaches half the overall strongest: a half-

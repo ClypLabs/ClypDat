@@ -34,17 +34,23 @@ internal static class RecordingStatusOverlayRenderer
         var capTop = CapTop(typeface, culture, brush, label.Baseline);
         var textWidth = Math.Max(label.Width, template.Width);
         var width = PadLeft + DotSize + DotGap + textWidth + PadRight;
-        var size = new PixelSize((int)Math.Ceiling(width * scale), (int)Math.Ceiling(Height * scale));
+        // A whole number of device pixels tall, so the pill's middle is where
+        // the bitmap's middle is.
+        var height = Math.Max(1, Math.Round(Height * scale)) / scale;
+        var size = new PixelSize((int)Math.Ceiling(width * scale), (int)Math.Round(height * scale));
         var dpi = new Vector(96 * scale, 96 * scale);
         using var bitmap = new RenderTargetBitmap(size, dpi);
         using (var context = bitmap.CreateDrawingContext())
         {
-            var centre = Height / 2;
+            var centre = height / 2;
             context.DrawRectangle(new SolidColorBrush(Color.FromArgb(FillAlpha, 0, 0, 0)), null,
-                new RoundedRect(new Rect(0, 0, width, Height), Height / 2));
+                new RoundedRect(new Rect(0, 0, width, height), height / 2));
             context.DrawEllipse(new SolidColorBrush(RecordingRed), null, new Point(PadLeft + DotSize / 2, centre), DotSize / 2, DotSize / 2);
             var capMiddle = (capTop + label.Baseline) / 2;
-            context.DrawText(label, new Point(PadLeft + DotSize + DotGap, centre - capMiddle));
+            // The rasteriser puts the baseline on a whole device pixel, so
+            // choose that pixel here rather than letting it round either way.
+            var baseline = Math.Round((centre - capMiddle + label.Baseline) * scale) / scale;
+            context.DrawText(label, new Point(PadLeft + DotSize + DotGap, baseline - label.Baseline));
         }
 
         var pixels = new byte[checked(size.Width * size.Height * 4)];

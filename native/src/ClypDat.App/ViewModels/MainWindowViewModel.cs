@@ -2942,6 +2942,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
             if (Settings.ShowRecordingStatusOverlay == value) return;
             Settings.ShowRecordingStatusOverlay = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(IsRecordingStatusOverlayOff));
             SaveSettings();
         }
     }
@@ -2959,6 +2960,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
             SaveSettings();
         }
     }
+    public bool IsRecordingStatusOverlayOff => !Settings.ShowRecordingStatusOverlay;
     public string RecordingStatusOverlayOpacityText => $"{RecordingStatusOverlayOpacityPercent:0}%";
 
     private string _selectedRecordingStatusOverlayPosition = "Top Left";
