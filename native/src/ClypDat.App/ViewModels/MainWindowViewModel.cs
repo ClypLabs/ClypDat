@@ -2946,6 +2946,21 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
     }
 
+    public double RecordingStatusOverlayOpacityPercent
+    {
+        get => RecordingStatusLayout.OpacityPercent(Settings.RecordingStatusOverlayOpacityPercent);
+        set
+        {
+            var opacity = RecordingStatusLayout.OpacityPercent(value);
+            if (Settings.RecordingStatusOverlayOpacityPercent == opacity) return;
+            Settings.RecordingStatusOverlayOpacityPercent = opacity;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(RecordingStatusOverlayOpacityText));
+            SaveSettings();
+        }
+    }
+    public string RecordingStatusOverlayOpacityText => $"{RecordingStatusOverlayOpacityPercent:0}%";
+
     private string _selectedRecordingStatusOverlayPosition = "Top Left";
     public string SelectedRecordingStatusOverlayPosition
     {

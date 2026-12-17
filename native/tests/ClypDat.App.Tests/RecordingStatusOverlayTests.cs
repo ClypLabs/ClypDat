@@ -44,6 +44,27 @@ public sealed class RecordingStatusOverlayTests
         public ClipOverlayMonitor Primary() => Monitor(@"\\.\DISPLAY1", 0);
     }
 
+    [Theory]
+    [InlineData(100, 100)]
+    [InlineData(55.4, 55)]
+    [InlineData(5, 20)]
+    [InlineData(250, 100)]
+    [InlineData(double.NaN, 100)]
+    public void OpacityStaysInItsRange(double value, int expected)
+        => Assert.Equal(expected, RecordingStatusLayout.OpacityPercent(value));
+
+    [Theory]
+    [InlineData(100, 255)]
+    [InlineData(50, 128)]
+    [InlineData(20, 51)]
+    [InlineData(0, 51)]
+    public void OpacityBecomesTheWindowsConstantAlpha(int percent, byte expected)
+        => Assert.Equal(expected, RecordingStatusLayout.WindowAlpha(percent));
+
+    [Fact]
+    public void DefaultOpacityKeepsTheCurrentLook()
+        => Assert.Equal(100, new ClypDat.Core.Settings.AppSettings().RecordingStatusOverlayOpacityPercent);
+
     [Fact]
     public void InsetScalesWithTheMonitor()
     {

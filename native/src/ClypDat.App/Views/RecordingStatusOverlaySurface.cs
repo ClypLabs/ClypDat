@@ -3,7 +3,7 @@ using ClypDat.App.Services;
 
 namespace ClypDat.App.Views;
 
-internal sealed record RecordingStatusOverlayState(ClipOverlayFrame Frame, int X, int Y, bool ExcludeFromCapture, nint TargetWindow);
+internal sealed record RecordingStatusOverlayState(ClipOverlayFrame Frame, int X, int Y, bool ExcludeFromCapture, nint TargetWindow, byte Alpha = 255);
 
 // The always-on recording status pill. Same window layer as the clip
 // notification surface: a topmost, click-through, never-activated tool popup
@@ -135,7 +135,7 @@ internal sealed class RecordingStatusOverlaySurface : IDisposable
         var destination = new PointNative(state.X, state.Y);
         var source = new PointNative(0, 0);
         var size = new SizeNative(frame.Width, frame.Height);
-        var blend = new BlendFunction(0, 0, 255, 1);
+        var blend = new BlendFunction(0, 0, state.Alpha, 1);
         if (!UpdateLayeredWindow(_window, 0, ref destination, ref size, _memoryDc, ref source, 0, ref blend, UlwAlpha))
             throw new InvalidOperationException($"UpdateLayeredWindow failed ({Marshal.GetLastWin32Error()}).");
         if (!SetWindowPos(_window, HwndTopmost, state.X, state.Y, frame.Width, frame.Height, SwpNoActivate | SwpShowWindow))

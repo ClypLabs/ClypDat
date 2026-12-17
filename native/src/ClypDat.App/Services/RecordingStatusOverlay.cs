@@ -133,6 +133,14 @@ internal static class RecordingStatusFormat
 internal static class RecordingStatusLayout
 {
     internal const double InsetDips = 12;
+    internal const int MinimumOpacityPercent = 20, MaximumOpacityPercent = 100;
+
+    public static int OpacityPercent(double value)
+        => double.IsFinite(value) ? (int)Math.Round(Math.Clamp(value, MinimumOpacityPercent, MaximumOpacityPercent)) : MaximumOpacityPercent;
+
+    // Applied to the whole pill as the layered window's constant alpha, on top
+    // of its own translucency; 100% is the pill as drawn.
+    public static byte WindowAlpha(int opacityPercent) => (byte)Math.Round(OpacityPercent(opacityPercent) * 255 / 100.0);
 
     public static ClipOverlayPlacement Corner(string? value) => ClipOverlayPlacementParser.Parse(value) switch
     {

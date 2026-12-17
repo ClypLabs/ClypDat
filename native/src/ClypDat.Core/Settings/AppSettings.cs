@@ -243,6 +243,8 @@ public sealed class AppSettings
     // "Bottom Right".
     public bool ShowRecordingStatusOverlay { get; set; } = true;
     public string RecordingStatusOverlayPosition { get; set; } = "Top Left";
+    // 20-100; clamped wherever it is read, so a hand-edited value never applies.
+    public int RecordingStatusOverlayOpacityPercent { get; set; } = 100;
     // Discord Rich Presence. Off by default: it publishes what you are playing
     // to anyone who can see your Discord profile, and that is a decision to be
     // asked for rather than assumed.

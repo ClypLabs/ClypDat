@@ -132,7 +132,7 @@
       </Border>
     </StackPanel>
 
-    <StackPanel Classes="settingsGroup" IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Show recording status|Recording status position|Recording status}">
+    <StackPanel Classes="settingsGroup" IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Show recording status|Recording status position|Recording status opacity|Recording status}">
       <TextBlock Classes="settingsGroupLabel" Text="RECORDING STATUS" opconv:SettingsHighlight.Query="{Binding SettingsSearchText}" />
       <Border Classes="settingsGroupCard">
         <StackPanel>
@@ -144,6 +144,22 @@
               </StackPanel>
               <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowRecordingStatusOverlay}" OnContent="{x:Null}" OffContent="{x:Null}" />
             </Grid>
+          </Border>
+
+          <Border Classes="settingsRowDivider" IsVisible="{Binding !IsSettingsSearchActive}" />
+
+          <Border Classes="settingsRow static" IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Recording status opacity}">
+            <StackPanel Spacing="12">
+              <Grid Classes="settingsRowGrid" ColumnDefinitions="*,Auto">
+                <StackPanel Classes="settingsRowText">
+                  <TextBlock Classes="settingsRowTitle" Text="Recording status opacity" opconv:SettingsHighlight.Query="{Binding SettingsSearchText}" />
+                  <TextBlock Classes="settingsRowDesc" Text="How see-through it is, from 20% to 100%." />
+                </StackPanel>
+                <TextBlock Grid.Column="1" Classes="audioPercent" VerticalAlignment="Center" Text="{Binding RecordingStatusOverlayOpacityText}" />
+              </Grid>
+              <Slider Classes="volumeSlider" HorizontalAlignment="Left" Width="320" Minimum="20" Maximum="100" SmallChange="1" LargeChange="10" TickFrequency="1"
+                      IsSnapToTickEnabled="True" IsEnabled="{Binding ShowRecordingStatusOverlay}" Value="{Binding RecordingStatusOverlayOpacityPercent, Mode=TwoWay}" />
+            </StackPanel>
           </Border>
 
           <Border Classes="settingsRowDivider" IsVisible="{Binding !IsSettingsSearchActive}" />

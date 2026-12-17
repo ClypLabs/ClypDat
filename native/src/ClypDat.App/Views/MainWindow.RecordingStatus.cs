@@ -16,7 +16,8 @@ public sealed partial class MainWindow
         nameof(MainWindowViewModel.IsRecordingLive) or nameof(MainWindowViewModel.IsReplayRecording)
         or nameof(MainWindowViewModel.ShowRecordingStatusOverlay) or nameof(MainWindowViewModel.SelectedRecordingStatusOverlayPosition)
         or nameof(MainWindowViewModel.ExcludeOverlaysFromCapture) or nameof(MainWindowViewModel.ActiveGameDetection)
-        or nameof(MainWindowViewModel.IsEffectiveDesktopCapture) or nameof(MainWindowViewModel.SelectedDesktopMonitor);
+        or nameof(MainWindowViewModel.IsEffectiveDesktopCapture) or nameof(MainWindowViewModel.SelectedDesktopMonitor)
+        or nameof(MainWindowViewModel.RecordingStatusOverlayOpacityPercent);
 
     private void SampleRecordingStatus(ReplayCaptureHealth health)
     {
@@ -57,12 +58,13 @@ public sealed partial class MainWindow
             var target = ClipOverlayTargeting.Resolve(RecordingStatusLayout.Hints(ClipOverlayHints(), capturingDesktop));
             var corner = RecordingStatusLayout.Corner(model.SelectedRecordingStatusOverlayPosition);
             var exclude = model.ExcludeOverlaysFromCapture;
-            var key = $"{text}|{target.DeviceName}|{target.WorkArea}|{target.Scaling}|{corner}|{exclude}|{target.Window}";
+            var alpha = RecordingStatusLayout.WindowAlpha(model.Settings.RecordingStatusOverlayOpacityPercent);
+            var key = $"{text}|{target.DeviceName}|{target.WorkArea}|{target.Scaling}|{corner}|{exclude}|{target.Window}|{alpha}";
             if (key == _recordingStatusShownKey) return;
             var frame = RecordingStatusOverlayRenderer.Render(text, RecordingStatusFormat.WidthTemplate(text), target.Scaling);
             var position = RecordingStatusLayout.Position(target.WorkArea, target.Scaling, corner, frame.Width, frame.Height);
             _recordingStatusSurface ??= new RecordingStatusOverlaySurface();
-            _recordingStatusSurface.Show(new RecordingStatusOverlayState(frame, position.X, position.Y, exclude, target.Window));
+            _recordingStatusSurface.Show(new RecordingStatusOverlayState(frame, position.X, position.Y, exclude, target.Window, alpha));
             if (_recordingStatusShownKey is null)
                 AppLog.Info($"Recording status overlay shown: monitor={target.DeviceName}, target={target.ReasonLabel}, corner={corner}, excludeFromCapture={exclude}.");
             _recordingStatusShownKey = key;
