@@ -19,7 +19,7 @@
       <TextBlock Classes="settingsSectionDesc" Text="Choose what appears on screen while you play, and what you see and hear when a clip saves." />
     </StackPanel>
 
-    <StackPanel Classes="settingsGroup" IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Show clip save notifications|Hide notification overlays from screen capture|Hide overlays from screen capture|Show new clips after a session|new clips popup|game closes|Show clipping started overlay|Show auto-clip detected overlay|Show auto-clip failed overlay|Overlay position|Show recording status|Recording status position|Overlays}">
+    <StackPanel Classes="settingsGroup" IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Show clip save notifications|Hide notification overlays from screen capture|Hide overlays from screen capture|Show new clips after a session|new clips popup|game closes|Show clipping started overlay|Show auto-clip detected overlay|Show auto-clip failed overlay|Overlay position|Overlays}">
       <TextBlock Classes="settingsGroupLabel" Text="OVERLAYS" opconv:SettingsHighlight.Query="{Binding SettingsSearchText}" />
       <Border Classes="settingsGroupCard">
         <StackPanel>
@@ -128,9 +128,14 @@
               </ListBox>
             </StackPanel>
           </Border>
+        </StackPanel>
+      </Border>
+    </StackPanel>
 
-          <Border Classes="settingsRowDivider" IsVisible="{Binding !IsSettingsSearchActive}" />
-
+    <StackPanel Classes="settingsGroup" IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Show recording status|Recording status position|Recording status}">
+      <TextBlock Classes="settingsGroupLabel" Text="RECORDING STATUS" opconv:SettingsHighlight.Query="{Binding SettingsSearchText}" />
+      <Border Classes="settingsGroupCard">
+        <StackPanel>
           <Border Classes="settingsRow" IsVisible="{Binding SettingsSearchText, Converter={x:Static opconv:SettingsSearchHighlightConverter.Instance}, ConverterParameter=Show recording status}">
             <Grid Classes="settingsRowGrid" ColumnDefinitions="*,Auto">
               <StackPanel Classes="settingsRowText">
