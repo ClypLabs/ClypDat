@@ -3202,7 +3202,9 @@ public sealed partial class MainWindow : Window
         _startNewGameSessionAfterReplayRestart |= !wasGameCapture && !ViewModel.IsEffectiveDesktopCapture;
         _pendingReplayTargetIdentity = target;
         ViewModel.RecorderStatus = "Switching capture...";
-        ScheduleReplayRestart();
+        // A detection-driven switch is not something the user just did, and
+        // capture recovery keeps retrying a failed start, so no modal.
+        ScheduleReplayRestart(showErrors: false);
     }
 
     private void ScheduleReplayRestart(bool showErrors = true)
@@ -3294,7 +3296,7 @@ public sealed partial class MainWindow : Window
             await StartReplayBufferAsync(showErrors: false);
             return;
         }
-        if (_activeReplayConfigSnapshot is { } snapshot && RuntimeSettingsDiffer(snapshot, desired)) ScheduleReplayRestart();
+        if (_activeReplayConfigSnapshot is { } snapshot && RuntimeSettingsDiffer(snapshot, desired)) ScheduleReplayRestart(showErrors: false);
     }
 
     private void ApplySavedRecordingSettings()
