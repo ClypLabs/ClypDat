@@ -151,6 +151,13 @@ struct AudioHistory::State {
             {
                 std::unique_lock lock(mutex);
                 ready.wait_for(lock, std::chrono::milliseconds(50), [&] { return closed || !queue.empty(); });
+                // A stopped history with no save waiting on it has no use for
+                // its backlog. Draining up to 30 s of queued PCM here outlasts
+                // the bounded stop and forces a whole worker restart.
+                if (closed && pending.empty() && std::none_of(queue.begin(), queue.end(), [](const Work& w) { return w.barrier != nullptr; })) {
+                    for (const auto& w : queue) if (!w.lanes) queued_duration_us -= w.block.duration_us();
+                    queue.clear();
+                }
                 if (!queue.empty()) { work = std::move(queue.front()); queue.pop_front(); have = true; }
                 else if (closed) break;
             }
