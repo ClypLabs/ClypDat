@@ -245,17 +245,23 @@ bool RecorderSession::stop() {
         State::retain(s);
         return false;
     }
+    std::string audio_error;
+    const auto audio_check = [&](const std::string& error) {
+        if (error.find("worker restart required") == std::string::npos) return true;
+        if (audio_error.empty()) audio_error = error;
+        return false;
+    };
     bool audio_stopped = true;
     for (auto& source : s->sources) {
         source->stop();
-        audio_stopped &= source->error().find("worker restart required") == std::string::npos;
+        audio_stopped &= audio_check(source->error());
     }
-    audio_stopped = (!s->graph || s->graph->stop()) && audio_stopped;
+    if (s->graph && !s->graph->stop()) { audio_stopped = false; audio_check(s->graph->error()); }
     s->sources.clear();
     const bool input_stopped = s->raw_input->stop();
     const bool camera_stopped = s->camera->stop();
     s->audio->stop();
-    audio_stopped &= s->audio->error().find("worker restart required") == std::string::npos;
+    audio_stopped &= audio_check(s->audio->error());
     std::shared_ptr<FullSessionWriter> writer;
     { std::lock_guard lock(s->mutex); writer = s->session; }
     bool session_stopped = !writer || writer->stop();
@@ -269,7 +275,8 @@ bool RecorderSession::stop() {
     {
         std::string failed;
         const auto add = [&](bool ok, const char* part) { if (!ok) failed += failed.empty() ? part : std::string(", ") + part; };
-        add(input_stopped, "input capture"); add(camera_stopped, "camera"); add(session_stopped, "full session"); add(audio_stopped, "audio");
+        add(input_stopped, "input capture"); add(camera_stopped, "camera"); add(session_stopped, "full session");
+        add(audio_stopped, audio_error.empty() ? "audio" : ("audio: " + audio_error).c_str());
         std::lock_guard lock(s->mutex); s->stop_failure = failed;
     }
     s->restart_required = s->restart_required || !input_stopped || !camera_stopped || !session_stopped || !audio_stopped;
