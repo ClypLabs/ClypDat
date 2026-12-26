@@ -49,15 +49,16 @@ public sealed class SteamGameLibrary
                     var root = _steamPath();
                     if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) return;
                     var previous = _snapshot;
-                    var metadataPath = Path.Combine(root, "appcache", "appinfo.vdf");
-                    var metadataStamp = File.GetLastWriteTimeUtc(metadataPath);
+                    var metadataFiles = SteamAppInfoReader.MetadataFiles(root);
+                    var metadataStamp = MetadataStamp(metadataFiles);
                     // The periodic refresh used to walk every installed game's
                     // folders every five minutes for the app's whole lifetime.
                     var fingerprint = Fingerprint(root, metadataStamp);
                     if (!forced && fingerprint == _indexedFingerprint) return;
                     System.Collections.Frozen.FrozenDictionary<int, SteamAppKind> kinds;
                     var hasMetadata = false;
-                    try { kinds = SteamAppInfoReader.Read(metadataPath); hasMetadata = true; }
+                    var complete = true;
+                    try { (kinds, complete) = SteamAppInfoReader.ReadAll(metadataFiles, previous.Kinds); hasMetadata = true; }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
                     {
                         AppLog.Debug($"Steam classification read failed: {error.Message}");
@@ -73,13 +74,13 @@ public sealed class SteamGameLibrary
                     // index from an older classification can overwrite newer metadata.
                     _beforeIndexBuild?.Invoke();
                     var names = BuildExecutableIndex(installs);
-                    if (File.GetLastWriteTimeUtc(metadataPath) != metadataStamp)
+                    if (MetadataStamp(SteamAppInfoReader.MetadataFiles(root)) != metadataStamp)
                     {
                         lock (_sync) _nextRefreshUtc = DateTime.MinValue;
                         return; // metadata changed during the directory walk; retry next tick
                     }
                     var next = new SteamClassificationSnapshot(installs, kinds, names, hasMetadata);
-                    _indexedFingerprint = fingerprint;
+                    _indexedFingerprint = complete ? fingerprint : null;
                     if (previous.EquivalentTo(next)) return;
                     _snapshot = next;
                     Changed?.Invoke();
@@ -162,10 +163,13 @@ public sealed class SteamGameLibrary
         }
     }
 
-    private static string Fingerprint(string steamPath, DateTime metadataStamp)
+    private static string MetadataStamp(IEnumerable<FileInfo> files) =>
+        string.Join('|', files.Select(file => $"{file.Name}:{file.Length}:{file.LastWriteTimeUtc.Ticks}"));
+
+    private static string Fingerprint(string steamPath, string metadataStamp)
     {
         var builder = new StringBuilder();
-        builder.Append(metadataStamp.Ticks);
+        builder.Append(metadataStamp);
         var libraries = new SortedSet<string>(StringComparer.OrdinalIgnoreCase) { steamPath };
         var libraryFile = Path.Combine(steamPath, "steamapps", "libraryfolders.vdf");
         builder.Append('|').Append(File.GetLastWriteTimeUtc(libraryFile).Ticks);

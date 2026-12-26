@@ -103,6 +103,54 @@ public sealed class SteamGameLibraryTests
         Assert.Throws<InvalidDataException>(() => SteamAppInfoReader.Parse(bytes));
     }
 
+    [Fact]
+    public async Task ShardedMetadataDetectsGamesAndExcludesSoftware()
+    {
+        using var fixture = new LibraryFixture();
+        var game = fixture.Install(945360, "Among Us.exe");
+        var software = fixture.Install(321, "tool-fixture.exe");
+        fixture.Shard(0xf4, (945360, "Game"));
+        fixture.Shard(0x10, (321, "Application"), (322, "DLC"));
+        var library = fixture.Library();
+        await library.RefreshAsync();
+        var detector = new ForegroundGameDetector(library);
+        var detection = detector.MatchWindow(game, "Among Us.exe", "Among Us", "UnityWndClass");
+        Assert.True(detection.IsDetected);
+        Assert.Equal("steam-945360", detection.DetectionKey);
+        Assert.True(library.IsSoftware(software));
+
+        // One shard being rewritten must not lose its games or anyone else's.
+        fixture.Shard(0x10, (321, "Game"));
+        File.WriteAllBytes(fixture.ShardPath(0xf4), [1, 2, 3]);
+        await library.RefreshAsync(true);
+        Assert.Equal(945360, library.FindByExecutablePath(game)?.AppId);
+        Assert.Equal(321, library.FindByExecutablePath(software)?.AppId);
+    }
+
+    [Fact]
+    public async Task UnreadableShardOnFirstScanStillDetectsGamesFromOtherShards()
+    {
+        using var fixture = new LibraryFixture();
+        var game = fixture.Install(945360, "Among Us.exe");
+        fixture.Shard(0xf4, (945360, "Game"));
+        File.WriteAllBytes(fixture.ShardPath(0x10), [1, 2, 3]);
+        var library = fixture.Library();
+        await library.RefreshAsync();
+        Assert.Equal(945360, library.FindByExecutablePath(game)?.AppId);
+    }
+
+    [Fact]
+    public void RejectsTruncatedOrCorruptShards()
+    {
+        var bytes = AppInfoShard(0, (730, "Game"), (1905180, "Application"));
+        Assert.Equal(SteamAppKind.Game, SteamAppInfoReader.Parse(bytes)[730]);
+        Assert.Equal(SteamAppKind.NonGame, SteamAppInfoReader.Parse(bytes)[1905180]);
+        for (var length = 0; length < bytes.Length; length++)
+            Assert.ThrowsAny<Exception>(() => SteamAppInfoReader.Parse(bytes[..length]));
+        bytes[^5] ^= 1;
+        Assert.Throws<InvalidDataException>(() => SteamAppInfoReader.Parse(bytes));
+    }
+
     [Theory]
     [InlineData(730, "cs2.exe")]
     [InlineData(1905180, "obs64.exe")]
@@ -393,6 +441,36 @@ public sealed class SteamGameLibraryTests
         return stream.ToArray();
     }
 
+    private static byte[] AppInfoShard(int shard, params (int Id, string? Type)[] entries)
+    {
+        // Reuse the v41 record bodies: only the container around them changed.
+        string[] strings = ["appinfo", "common", "type", "unrelated"];
+        var table = Encoding.UTF8.GetBytes(string.Concat(strings.Select(value => value + "\0")));
+        using var index = new MemoryStream();
+        using var data = new MemoryStream();
+        using var indexWriter = new BinaryWriter(index);
+        foreach (var (entry, position) in entries.Select((entry, position) => (entry, position)))
+        {
+            var single = AppInfo(41, entry);
+            var size = BitConverter.ToInt32(single, 20) - 40;
+            var summary = new byte[64 + position * 4];
+            indexWriter.Write(entry.Id);
+            indexWriter.Write((int)data.Length);
+            indexWriter.Write(size);
+            indexWriter.Write(summary.Length);
+            indexWriter.Write(summary);
+            data.Write(single, 64, size);
+        }
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        foreach (var value in new[] { 0x0756442A, 1, shard, 256, entries.Length, (int)index.Length, strings.Length, table.Length, (int)data.Length, 0, 0 })
+            writer.Write(value);
+        writer.Write(index.ToArray());
+        writer.Write(table);
+        writer.Write(data.ToArray());
+        return stream.ToArray();
+    }
+
     private sealed class LibraryFixture : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "ClypDat-SteamTests-" + Guid.NewGuid());
@@ -400,6 +478,12 @@ public sealed class SteamGameLibraryTests
         public LibraryFixture() { Directory.CreateDirectory(Path.Combine(Root, "appcache")); }
         public SteamGameLibrary Library(Action? beforeIndexBuild = null) => new(() => Root, beforeIndexBuild);
         public void Metadata(params (int Id, string? Type)[] entries) => File.WriteAllBytes(MetadataPath, AppInfo(41, entries));
+        public string ShardPath(int shard) => Path.Combine(Root, "appcache", "appinfo", $"appinfo_{shard:x2}.vdf");
+        public void Shard(int shard, params (int Id, string? Type)[] entries)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(ShardPath(shard))!);
+            File.WriteAllBytes(ShardPath(shard), AppInfoShard(shard, entries));
+        }
         public string Install(int id, string exe, string? folder = null)
         {
             folder ??= id.ToString();

@@ -10,6 +10,46 @@ public enum SteamAppKind { Unknown, Game, NonGame }
 // Parse a private, bounded copy. Never publish a partly read classification table.
 internal static class SteamAppInfoReader
 {
+    private const uint ShardMagic = 0x0756442A;
+    private const int ShardHeaderSize = 44;
+
+    // Since November 2026 Steam splits appinfo.vdf into appinfo/appinfo_XX.vdf.
+    // It deletes the single file once converted, so one that still exists is current.
+    internal static IReadOnlyList<FileInfo> MetadataFiles(string steamPath)
+    {
+        var cache = Path.Combine(steamPath, "appcache");
+        var single = new FileInfo(Path.Combine(cache, "appinfo.vdf"));
+        if (single.Exists) return [single];
+        var shards = new DirectoryInfo(Path.Combine(cache, "appinfo"));
+        return shards.Exists ? shards.GetFiles("appinfo_*.vdf").OrderBy(file => file.Name, StringComparer.OrdinalIgnoreCase).ToArray() : [];
+    }
+
+    // Steam rewrites shards independently while running, so one unreadable shard
+    // must not discard the rest. Its apps keep their previous classification.
+    internal static (FrozenDictionary<int, SteamAppKind> Kinds, bool Complete) ReadAll(
+        IReadOnlyList<FileInfo> files, IReadOnlyDictionary<int, SteamAppKind> previous)
+    {
+        if (files.Count == 0) throw new FileNotFoundException("No Steam appinfo files were found.");
+        if (files.Count == 1) return (Read(files[0].FullName), true);
+        var read = new Dictionary<int, SteamAppKind>();
+        Exception? failure = null;
+        var failed = 0;
+        foreach (var file in files)
+        {
+            try { foreach (var (id, kind) in Read(file.FullName)) read[id] = kind; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
+            {
+                failure = error;
+                failed++;
+            }
+        }
+        if (failure is null) return (read.ToFrozenDictionary(), true);
+        if (failed == files.Count) throw new IOException($"No Steam appinfo shard could be read: {failure.Message}", failure);
+        AppLog.Debug($"Steam classification skipped {failed} of {files.Count} shards: {failure.Message}");
+        foreach (var (id, kind) in previous) read.TryAdd(id, kind);
+        return (read.ToFrozenDictionary(), false);
+    }
+
     internal static FrozenDictionary<int, SteamAppKind> Read(string path)
     {
         using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -27,6 +67,7 @@ internal static class SteamAppInfoReader
         using var stream = new MemoryStream(bytes, false);
         using var reader = new BinaryReader(stream, new UTF8Encoding(false, true));
         var version = reader.ReadUInt32();
+        if (version == ShardMagic) return ParseShard(bytes, reader);
         if (version is < 0x07564427 or > 0x07564429) throw new InvalidDataException("Unsupported Steam appinfo format.");
         reader.ReadUInt32(); // universe
         string[]? strings = null;
@@ -57,20 +98,65 @@ internal static class SteamAppInfoReader
             stream.Position += 40; // state, timestamp, token, text hash, change number
             var hash = version >= 0x07564428 ? reader.ReadBytes(20) : null;
             var data = reader.ReadBytes(checked((int)(end - stream.Position)));
-            if (hash is not null && !SHA1.HashData(data).AsSpan().SequenceEqual(hash))
-                throw new InvalidDataException("Steam app record hash mismatch.");
-            using var record = new BinaryReader(new MemoryStream(data, false), new UTF8Encoding(false, true));
-            string? type = null;
-            ReadObject(record, strings, "", 0, ref type);
-            if (record.BaseStream.Position != data.Length) throw new InvalidDataException("Invalid Steam record ending.");
-            kinds[appId] = type?.ToLowerInvariant() switch
-            {
-                "game" or "demo" or "beta" => SteamAppKind.Game,
-                null or "" => SteamAppKind.Unknown,
-                _ => SteamAppKind.NonGame
-            };
+            kinds[appId] = ParseRecord(data, hash, strings);
         }
         throw new InvalidDataException("Missing Steam appinfo footer.");
+    }
+
+    private static FrozenDictionary<int, SteamAppKind> ParseShard(byte[] bytes, BinaryReader reader)
+    {
+        var stream = reader.BaseStream;
+        if (bytes.Length < ShardHeaderSize) throw new InvalidDataException("Truncated Steam appinfo shard.");
+        stream.Position = 16; // magic, universe, shard index, shard count
+        var appCount = reader.ReadUInt32();
+        var indexSize = reader.ReadUInt32();
+        var stringCount = reader.ReadUInt32();
+        var stringSize = reader.ReadUInt32();
+        var dataSize = reader.ReadUInt32();
+        if ((long)ShardHeaderSize + indexSize + stringSize + dataSize != bytes.Length || stringCount > stringSize)
+            throw new InvalidDataException("Invalid Steam appinfo shard size.");
+        var stringStart = ShardHeaderSize + (long)indexSize;
+        var dataStart = stringStart + stringSize;
+
+        stream.Position = stringStart;
+        var strings = new string[stringCount];
+        for (var i = 0; i < strings.Length; i++) strings[i] = ReadString(reader);
+        if (stream.Position != dataStart) throw new InvalidDataException("Invalid Steam string table size.");
+
+        var kinds = new Dictionary<int, SteamAppKind>();
+        stream.Position = ShardHeaderSize;
+        for (var i = 0u; i < appCount; i++)
+        {
+            if (stream.Position > stringStart - 16) throw new InvalidDataException("Truncated Steam appinfo index.");
+            var appId = reader.ReadInt32();
+            var offset = reader.ReadUInt32();
+            var size = reader.ReadUInt32();
+            var summarySize = reader.ReadUInt32(); // variable: lists add-on app IDs
+            if (appId <= 0) throw new InvalidDataException("Invalid Steam app ID.");
+            if (summarySize > stringStart - stream.Position || size < 20 || (long)offset + size > dataSize)
+                throw new InvalidDataException("Truncated Steam app record.");
+            stream.Position += summarySize;
+            var record = bytes.AsSpan((int)(dataStart + offset), (int)size);
+            kinds[appId] = ParseRecord(record[20..].ToArray(), record[..20].ToArray(), strings);
+        }
+        if (stream.Position != stringStart) throw new InvalidDataException("Invalid Steam appinfo index size.");
+        return kinds.ToFrozenDictionary();
+    }
+
+    private static SteamAppKind ParseRecord(byte[] data, byte[]? hash, string[]? strings)
+    {
+        if (hash is not null && !SHA1.HashData(data).AsSpan().SequenceEqual(hash))
+            throw new InvalidDataException("Steam app record hash mismatch.");
+        using var record = new BinaryReader(new MemoryStream(data, false), new UTF8Encoding(false, true));
+        string? type = null;
+        ReadObject(record, strings, "", 0, ref type);
+        if (record.BaseStream.Position != data.Length) throw new InvalidDataException("Invalid Steam record ending.");
+        return type?.ToLowerInvariant() switch
+        {
+            "game" or "demo" or "beta" => SteamAppKind.Game,
+            null or "" => SteamAppKind.Unknown,
+            _ => SteamAppKind.NonGame
+        };
     }
 
     private static void ReadObject(BinaryReader reader, string[]? strings, string path, int depth, ref string? appType)
