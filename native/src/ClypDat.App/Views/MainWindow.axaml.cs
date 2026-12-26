@@ -909,6 +909,7 @@ public sealed partial class MainWindow : Window
         if (ViewModel is null) return;
         var previousDetection = ViewModel.ActiveGameDetection;
         ViewModel.ActiveGameDetection = detection;
+        EndFullSessionHotkey(onlyIfSessionChanged: true);
         ViewModel.ActiveGame = detection.DisplayName;
         ViewModel.SetGameActiveForTimelineHydration(detection.IsDetected);
 
@@ -1345,6 +1346,16 @@ public sealed partial class MainWindow : Window
     }
 
     private bool _applyingWorkerSessionToggle;
+
+    // The capture change that ended the session already stops or restarts the
+    // recorder, so the property change must not schedule another restart.
+    private void EndFullSessionHotkey(bool onlyIfSessionChanged)
+    {
+        _applyingWorkerSessionToggle = true;
+        try { ViewModel?.EndFullSessionHotkey(onlyIfSessionChanged); }
+        finally { _applyingWorkerSessionToggle = false; }
+    }
+
     private void Worker_FullSessionRecordingToggled(object? sender, bool enabled)
     {
         if (!Dispatcher.UIThread.CheckAccess())
@@ -3337,6 +3348,7 @@ public sealed partial class MainWindow : Window
         }
         else
         {
+            EndFullSessionHotkey(onlyIfSessionChanged: false);
             var endedDesktopSession = ViewModel.IsEffectiveDesktopCapture
                                       && _replayBuffer is { IsRecording: true };
             await StopReplayBufferAsync();
@@ -3356,7 +3368,7 @@ public sealed partial class MainWindow : Window
         // for a long session) runs inside _replayBuffer.StopAsync() below -
         // shown so a long stop reads as "still working" instead of looking
         // stuck and inviting more clicks.
-        var wasFullSessionRecording = ViewModel.Settings.FullSessionRecordingEnabled;
+        var wasFullSessionRecording = _activeReplayConfigSnapshot?.FullSessionRecordingEnabled == true;
         if (wasFullSessionRecording) ViewModel.RecorderStatus = "Saving Session...";
         try
         {

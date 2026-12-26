@@ -4581,24 +4581,33 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
     public void ApplyFullSessionToggle(bool enabled)
     {
-        var key = IsEffectiveDesktopCapture ? null : string.IsNullOrWhiteSpace(ActiveGameDetection.DetectionKey) ? ActiveGameDetection.ExeName : ActiveGameDetection.DetectionKey;
-        var profile = CustomGameSettingsResolver.FindActive(Settings, key, CustomGameSettingsResolver.RecordingModeGroup);
-        if (profile is not null)
-        {
-            profile.RecordingMode = enabled ? CustomGameSettingsResolver.FullSessionMode : CustomGameSettingsResolver.ManualMode;
+        var key = CaptureSessionKey;
+        FullSessionHotkeyState.Toggle(Settings, key, enabled);
+        if (CustomGameSettingsResolver.FindActive(Settings, key, CustomGameSettingsResolver.RecordingModeGroup) is not null)
             RebuildCustomGameTabs();
-        }
-        else Settings.FullSessionRecordingEnabled = enabled;
         SaveSettings();
         OnPropertyChanged(nameof(FullSessionRecordingEnabled));
         RefreshRecordingPresentation();
     }
 
+    private FullSessionHotkeyState? _fullSessionHotkeyState;
+    private FullSessionHotkeyState FullSessionHotkeyState => _fullSessionHotkeyState ??= new();
+
+    private string? CaptureSessionKey => IsEffectiveDesktopCapture ? null
+        : string.IsNullOrWhiteSpace(ActiveGameDetection.DetectionKey) ? ActiveGameDetection.ExeName : ActiveGameDetection.DetectionKey;
+
+    public void EndFullSessionHotkey(bool onlyIfSessionChanged)
+    {
+        if (onlyIfSessionChanged ? FullSessionHotkeyState.EndUnless(CaptureSessionKey) : FullSessionHotkeyState.End())
+            OnPropertyChanged(nameof(FullSessionRecordingEnabled));
+    }
+
     public bool FullSessionRecordingEnabled
     {
-        get => Settings.FullSessionRecordingEnabled;
+        get => Settings.FullSessionRecordingEnabled || FullSessionHotkeyState.IsStarted(CaptureSessionKey);
         set
         {
+            FullSessionHotkeyState.End();
             Settings.FullSessionRecordingEnabled = value;
             OnPropertyChanged();
             SaveSettings();
@@ -9255,7 +9264,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
             desktopCapture ? string.Empty : ActiveGameDetection.WindowClass,
             effectiveBackend,
             GameWindowHandle: desktopCapture ? IntPtr.Zero : ActiveGameDetection.WindowHandle,
-            FullSessionRecordingEnabled: effective.FullSessionRecordingEnabled,
+            FullSessionRecordingEnabled: effective.FullSessionRecordingEnabled
+                || effective.RecordingEnabled && FullSessionHotkeyState.IsStarted(CaptureSessionKey),
             FullSessionRecordingFolder: LibraryLayout.VodDirectory(Settings.LibraryFolder, desktopCapture ? "Desktop Capture" : ActiveGameDetection.DisplayName),
             FullSessionContainer: FullSessionFormat.Normalize(Settings.FullSessionContainer),
             FullSessionQuotaGb: effective.FullSessionQuotaGb,
