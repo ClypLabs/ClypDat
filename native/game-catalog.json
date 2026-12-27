@@ -39,6 +39,14 @@
           "titleContains": [ "Minecraft" ]
         }
       ]
+    },
+    {
+      "id": "RobloxPlayerBeta.exe",
+      "displayName": "Roblox",
+      "matchers": [
+        { "executable": "RobloxPlayerBeta.exe" },
+        { "executable": "Windows10Universal.exe", "titleContains": [ "Roblox" ] }
+      ]
     }
   ]
 }
