@@ -306,7 +306,7 @@ public sealed class GlobalHotkeyService : IDisposable
         return (modifiers, vk);
     }
 
-    private static uint ToVirtualKey(string key)
+    internal static uint ToVirtualKey(string key)
     {
         if (key.Length == 1)
         {
@@ -317,6 +317,11 @@ public sealed class GlobalHotkeyService : IDisposable
         if (key.Length is 2 or 3 && key[0] == 'F' && int.TryParse(key.AsSpan(1), out var fNumber) && fNumber is >= 1 and <= 24)
         {
             return (uint)(0x70 + (fNumber - 1));
+        }
+
+        if (key.Length == 7 && key.StartsWith("NumPad", StringComparison.Ordinal) && key[6] is >= '0' and <= '9')
+        {
+            return (uint)(0x60 + (key[6] - '0'));
         }
 
         // Only Space/arrows were mapped here - any other key (Home included)
@@ -343,6 +348,12 @@ public sealed class GlobalHotkeyService : IDisposable
             "Down" => 0x28,
             "Insert" => 0x2D,
             "Delete" => 0x2E,
+            "Multiply" => 0x6A,
+            "Add" => 0x6B,
+            "Separator" => 0x6C,
+            "Subtract" => 0x6D,
+            "Decimal" => 0x6E,
+            "Divide" => 0x6F,
             _ => 0
         };
     }
