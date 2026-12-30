@@ -9,7 +9,7 @@ New-Item -ItemType Directory -Force $fixtures | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Native build failed.' }
 & "$PSScriptRoot/build/Release/compositor_tests.exe"
 if ($LASTEXITCODE -ne 0) { throw 'GPU composition tests failed.' }
-$vlcRoot = "$env:USERPROFILE/.nuget/packages/videolan.libvlc.windows/3.0.23.1/build/x64"
+$vlcRoot = "$env:USERPROFILE/.nuget/packages/videolan.libvlc.windows/3.0.24/build/x64"
 $env:PATH = "$vlcRoot;" + $env:PATH
 $env:VLC_PLUGIN_PATH = "$PSScriptRoot/build/Release"
 $cases = @(

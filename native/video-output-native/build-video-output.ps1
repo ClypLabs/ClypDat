@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
-    [string]$VlcRoot = "$env:USERPROFILE/.nuget/packages/videolan.libvlc.windows/3.0.23.1/build/x64"
+    [string]$VlcRoot = "$env:USERPROFILE/.nuget/packages/videolan.libvlc.windows/3.0.24/build/x64"
 )
 $ErrorActionPreference = 'Stop'
 $tools = & (Join-Path $PSScriptRoot '../../eng/Get-NativeBuildTools.ps1')

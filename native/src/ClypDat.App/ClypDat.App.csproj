@@ -119,7 +119,7 @@
          own SQLite (ships with Win10+, patched via Windows Update) instead. -->
     <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.15" />
     <PackageReference Include="SQLitePCLRaw.provider.winsqlite3" Version="3.0.5" Condition="'$(ClypDatUiPreview)' != 'true'" />
-    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.23.1" GeneratePathProperty="true" Condition="'$(ClypDatUiPreview)' != 'true'" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" GeneratePathProperty="true" Condition="'$(ClypDatUiPreview)' != 'true'" />
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
     <PackageReference Include="Vortice.DirectComposition" Version="3.8.3" />
     <PackageReference Include="Vortice.DXGI" Version="3.8.3" />
@@ -207,7 +207,7 @@
     <Copy SourceFiles="$(MSBuildProjectDirectory)\..\..\vlc-core\prebuilt\libvlccore.dll" DestinationFolder="$(PublishDir)libvlc\win-x64" />
   </Target>
 
-  <!-- VLC 3.0.23's libvlccore rebuilt with native/vlc-core/patches applied
+  <!-- VLC 3.0.24's libvlccore rebuilt with native/vlc-core/patches applied
        (same revision and exports as the package's). It replaces the package
        copy everywhere the runtime lands; NativeVideoOutput pins its hash. -->
   <Target Name="CopyPatchedLibVlcCoreToOutput" AfterTargets="Build" Condition="'$(ClypDatUiPreview)' != 'true'">

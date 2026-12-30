@@ -13,9 +13,9 @@ namespace ClypDat.App.Services;
 internal sealed unsafe class NativeVideoOutput : IDisposable
 {
     internal const uint Abi = 2;
-    // ClypDat's patched build of VLC 3.0.23's libvlccore (native/vlc-core), not
+    // ClypDat's patched build of VLC 3.0.24's libvlccore (native/vlc-core), not
     // the package's: same revision and exports, plus the decoder flush fix.
-    private const string CoreSha256 = "345E30C289B86CCEFDB6AA28E70BF99A70ABD26DB12C34A851549C6BAC4C298D";
+    private const string CoreSha256 = "7C10611DE91C545BA078CCD8982E3CDC3A74B8D3251DB659CA351E62C71E8CE0";
     private static readonly Lazy<nint> Module = new(LoadModule);
     private readonly object _gate = new();
     private ulong _token;
@@ -83,7 +83,7 @@ internal sealed unsafe class NativeVideoOutput : IDisposable
             ?? throw new InvalidOperationException("VLC must be initialized before the editor compositor.");
         using var file = File.OpenRead(core.FileName);
         if (Convert.ToHexString(SHA256.HashData(file)) != CoreSha256)
-            throw new InvalidOperationException("Editor compositor requires bundled VLC 3.0.23.1. Reinstall ClypDat to restore its matching video runtime.");
+            throw new InvalidOperationException("Editor compositor requires bundled VLC 3.0.24. Reinstall ClypDat to restore its matching video runtime.");
         var path = Path.Combine(Path.GetDirectoryName(core.FileName)!, "plugins", "video_output", "libclypdat_d3d11_plugin.dll");
         return NativeLibrary.Load(path);
     }

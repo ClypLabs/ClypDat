@@ -1,12 +1,12 @@
 # VLC D3D11 output source
 
-Vendored from VideoLAN VLC tag `3.0.23-2`, commit
-`79128878ddb2c280bbb6c89c76a46b31a80ade1c`:
-https://github.com/videolan/vlc-3.0/tree/79128878ddb2c280bbb6c89c76a46b31a80ade1c
+Vendored from VideoLAN VLC tag `3.0.24`, commit
+`6de05adcbaf2e8b85fe86aad4169393098628119`:
+https://github.com/videolan/vlc-3.0/tree/6de05adcbaf2e8b85fe86aad4169393098628119
 
-This is the core revision bundled by `VideoLAN.LibVLC.Windows` NuGet **3.0.23.1**.
+This is the core revision bundled by `VideoLAN.LibVLC.Windows` NuGet **3.0.24**.
 The x64 `libvlccore.dll` SHA-256 is
-`d3475b834dd3eb77910f37f71b0341d358bcbdda5b9f04cc4a3a8e2be1bc8e35`.
+`c089f281affe1e85c61edd5996c2b496191f82fa5cdc7ef709b0c09bf754cdbe`.
 Build and managed loader reject other cores because VLC's output ABI is private.
 
 Copyright and author notices remain in each source file. These files are licensed
@@ -15,7 +15,7 @@ and its native bridge/compositor are also available under LGPL-2.1-or-later.
 Complete modified source and build instructions are in `native/video-output-native`
 in https://github.com/ClypLabs/ClypDat (fallback: https://gitlab.com/clypdat-group1/ClypDat-App).
 
-ClypDat modifications, September 2026:
+ClypDat modifications (from September 2026):
 
 - `direct3d11.c`: editor context selection, original-size decoded texture retention,
   composition before presentation, paused redraw, status reporting and failure handling.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Rebuilds prebuilt/libvlccore.dll: VLC 3.0.23 (the exact revision the pinned
-# VideoLAN.LibVLC.Windows 3.0.23.1 package ships, 3.0.23-2-0-g79128878dd) with
+# Rebuilds prebuilt/libvlccore.dll: VLC 3.0.24 (the exact revision the pinned
+# VideoLAN.LibVLC.Windows 3.0.24 package ships, 3.0.24-rc1-0-g6de05adcba) with
 # the patches in patches/ applied. Run from an MSYS2 MINGW64 shell with
 #   pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-pkgconf make autoconf automake libtool tar xz patch
 # Only libvlccore is replaced; every plugin still comes from the package.
@@ -8,9 +8,9 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 work="${1:-${TMPDIR:-/tmp}/clypdat-vlccore}"
-version=3.0.23
-sha256=e891cae6aa3ccda69bf94173d5105cbc55c7a7d9b1d21b9b21666e69eff3e7e0
-revision=g79128878dd
+version=3.0.24
+sha256=e7cab503d1d7d5849b89d2cf0e1ee60d0ef6d012407791b644b9cfc0cc225fdf
+revision=g6de05adcba
 
 mkdir -p "$work"
 cd "$work"
