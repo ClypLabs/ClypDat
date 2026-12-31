@@ -1,11 +1,11 @@
 [
   {
     "name": "ffmpeg",
-    "version": "8.1.2",
-    "revision": "38b88335f99e76ed89ff3c93f877fdefce736c13",
-    "url": "https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/38b88335f99e76ed89ff3c93f877fdefce736c13",
+    "version": "8.1.4",
+    "revision": "b591b1fc0f69af869a2462963b96ef8aeeb456b6",
+    "url": "https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/b591b1fc0f69af869a2462963b96ef8aeeb456b6",
     "file": "ffmpeg.tar.gz",
-    "sha256": "2ae7e42343cfffb811d15cfe98b6d005f082595fcdf034d30a4ff90cfed9f9c6"
+    "sha256": "f34ccabe4e1b072145c5aedfc91cfa7df76b87c1ff43b0e1970eb373d0bde003"
   },
   {
     "name": "onevpl",

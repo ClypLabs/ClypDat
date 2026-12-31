@@ -5,22 +5,22 @@
     {
       "name": "cl.exe",
       "path": "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\MSVC\\14.51.36231\\bin\\HostX64\\x64\\cl.exe",
-      "sha256": "e6d57100c82ae0310c18b16abfe52bc0df8fbb272ca6c5fb287d485807cfce91"
+      "sha256": "b0a1818ebae6da7f18230a84e76ce839212584ac4c2ab55b97a0d5268085da57"
     },
     {
       "name": "link.exe",
       "path": "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\MSVC\\14.51.36231\\bin\\HostX64\\x64\\link.exe",
-      "sha256": "3ef8fcf80d409fab22ddd89ee19249f31a26ad9914d3e3e48573c30998fa24de"
+      "sha256": "a8c42e25c91ca2453e1110540ac08f0fc12d7539454a11b9af8baeecb469837d"
     },
     {
       "name": "lib.exe",
       "path": "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\MSVC\\14.51.36231\\bin\\HostX64\\x64\\lib.exe",
-      "sha256": "c3a50e04fdf91886f63946b99c11aed024596789e13003c30b80e30b92d9f24e"
+      "sha256": "d8dae02a50c7571c6c0ea5cd7a853830aaca8fad13f8f4be147828d51dd4adec"
     },
     {
       "name": "rc.exe",
       "path": "C:\\Program Files (x86)\\Windows Kits\\10\\bin\\10.0.26100.0\\x64\\rc.exe",
-      "sha256": "65db0d7b4f10ba0f55973fd9356543a556da9ec1c777a0c05f05a0329c8a100a"
+      "sha256": "9e2ee68da28b3318f50a9f1008d64567a9b402bda384a007a9b71a3f16bd011b"
     },
     {
       "name": "cmake.exe",
@@ -35,41 +35,41 @@
     {
       "name": "git.exe",
       "path": "C:\\Program Files\\Git\\cmd\\git.exe",
-      "sha256": "7b7971dd13f0c3a284e538601f2f9770b3a87dfaccb5fb52d68141c67ed22364"
+      "sha256": "20d0dde30a65afb6e5810a883700a94dcd77fbf3b44b32868d45bf7c9b30137c"
     },
     {
       "name": "bash.exe",
       "path": "C:\\Program Files\\Git\\usr\\bin\\bash.exe",
-      "sha256": "acf4ecb52e601f7b4a37db51b07650b5d0315eafd010590e98079fa026da4b7b"
+      "sha256": "5490d0da5e7cf9d92068cc48fcc590f2bcf8564add8ff91c3b5fe541eb2d72e3"
     },
     {
       "name": "7z.exe",
       "path": "C:\\Program Files\\7-Zip\\7z.exe",
-      "sha256": "83967f1b02b43c4efeda302795722c809e0e81b8307de73558d10484d5676a7d"
+      "sha256": "94205cfc054dd3bbeb978905bc619a65b3f04e9e73bb2717841110b6f46d962e"
     },
     {
       "name": "python.exe",
       "path": "sys.executable (Python 3.13)",
-      "sha256": "85b71d8c6ec1905935f74be0c9869aae198d00e98f39df699ec66f9c5a84cecd"
+      "sha256": "31fe10b4ed82a2f960af0ef9931f46a4b84ff286f8b6ffd9dee098cf4f10f17f"
     },
     {
       "name": "c1.dll",
       "path": "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\c1.dll",
-      "sha256": "869b66c385a087df9fc60eea91ab6fa5fcb651a58e2a10b71da5d7e80eb6e0d0"
+      "sha256": "49bd8b0b1c3d814b6b39cf0d649ac8a7ffc8fea021b0c5fd363f787b158d39a5"
     },
     {
       "name": "c1xx.dll",
       "path": "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\c1xx.dll",
-      "sha256": "c4549b88f0b12571a0931d5a6c0a9bb0def061feae0e5532300091e1e47f0cdd"
+      "sha256": "de129befb4cfeca19ea62c4d72162f19f2b7952545cc64b7b3f1fcfd4981c5f1"
     },
     {
       "name": "c2.dll",
       "path": "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\c2.dll",
-      "sha256": "ff18524161e4447d2cdb6d4cdad3c44cf6449f8456086e465247e18e3ad141c4"
+      "sha256": "1477c03a2a267effe4a40d8debb846f3e4ab42547c5b966d7d5187bb2823e2f5"
     },
     {
       "name": "clang-cl.exe",
-      "path": "D:/ClypDatFfmpeg812/tools/llvm/bin/clang-cl.exe",
+      "path": "D:/ClypDatFfmpeg814/tools/llvm/bin/clang-cl.exe",
       "sha256": "986af49c2d1eefeac324f724ff54597753d1053927fa5d58a37a457f578e1cf8"
     }
   ]

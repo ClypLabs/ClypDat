@@ -276,10 +276,10 @@ The original Beat Saber clip contains 43,676 frames and lasts 364.575001 seconds
 Its H.264 payload contains one IDR, at zero, and 43,675 non-IDR pictures. Packet
 timestamps are monotonic. This is missing random-access points, not time stretching.
 
-The build pins FFmpeg 8.1.2 (see `eng/Prepare-CaptureFfmpegSdk.ps1`). Its
-[AMF H.264 initialization](https://github.com/FFmpeg/FFmpeg/blob/n8.1.2/libavcodec/amfenc_h264.c)
+The build pins FFmpeg 8.1.4 (see `eng/Prepare-CaptureFfmpegSdk.ps1`). Its
+[AMF H.264 initialization](https://github.com/FFmpeg/FFmpeg/blob/n8.1.4/libavcodec/amfenc_h264.c)
 sets `AMF_VIDEO_ENCODER_IDR_PERIOD` from `AVCodecContext.gop_size` after encoder
-initialization. Its [submission code](https://github.com/FFmpeg/FFmpeg/blob/n8.1.2/libavcodec/amfenc.c)
+initialization. Its [submission code](https://github.com/FFmpeg/FFmpeg/blob/n8.1.4/libavcodec/amfenc.c)
 maps an explicit I picture with `forced_idr=1` to the AMF IDR picture type and
 requests SPS/PPS. The option itself does not schedule I pictures. AV1 uses an
 explicit key-picture request and sequence header instead.

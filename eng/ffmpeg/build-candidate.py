@@ -1,11 +1,11 @@
-"""Build isolated FFmpeg 8.1.2 candidate. Run under Windows Python 3.13.
+"""Build isolated FFmpeg 8.1.4 candidate. Run under Windows Python 3.13.
 
 Locked source archives must be under downloads/. See BUILD.md for acquisition.
 No writes to the ClypDat source tree or installed FFmpeg directory.
 """
 import hashlib, json, os, pathlib, shutil, subprocess, sys
 
-ROOT=pathlib.Path('D:/ClypDatFfmpeg812')
+ROOT=pathlib.Path('D:/ClypDatFfmpeg814')
 VS=pathlib.Path('C:/Program Files/Microsoft Visual Studio/18/Community')
 CMAKE=VS/'Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe'
 BASH='C:/Program Files/Git/bin/bash.exe'
@@ -81,7 +81,7 @@ def cmake_dep(name,sub='',flags=()):
             '-DCMAKE_ASM_NASM_FLAGS=--reproducible']
     run(name+'-configure',[cmake,'-S',src,'-B',build,*generator,
         '-DCMAKE_POLICY_VERSION_MINIMUM=3.5',f'-DCMAKE_INSTALL_PREFIX={PREFIX.as_posix()}',
-        '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL','-DCMAKE_ASM_NASM_COMPILER=D:/ClypDatFfmpeg812/tools/nasm-2.16.03/nasm.exe',*flags])
+        '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL','-DCMAKE_ASM_NASM_COMPILER=D:/ClypDatFfmpeg814/tools/nasm-2.16.03/nasm.exe',*flags])
     run(name+'-build',[cmake,'--build',build,'--config','Release','--parallel','8'])
     run(name+'-install',[cmake,'--install',build,'--config','Release','--prefix',PREFIX])
 
@@ -105,7 +105,7 @@ def x265_multilib(install=True):
     cmake=ROOT/'tools/cmake-3.31.8-windows-x86_64/bin/cmake.exe'
     base=ROOT/'build/x265-multilib';base.mkdir(exist_ok=True)
     common=['-G','Ninja','-DCMAKE_BUILD_TYPE=Release','-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL',
-            '-DCMAKE_ASM_NASM_COMPILER=D:/ClypDatFfmpeg812/tools/nasm-2.16.03/nasm.exe',
+            '-DCMAKE_ASM_NASM_COMPILER=D:/ClypDatFfmpeg814/tools/nasm-2.16.03/nasm.exe',
             '-DENABLE_SHARED=OFF','-DENABLE_CLI=OFF','-DENABLE_ASSEMBLY=ON','-DENABLE_NUMA=OFF','-DENABLE_LIBNUMA=OFF',
             '-DCMAKE_INSTALL_PREFIX='+PREFIX.as_posix()]
     libraries={}
@@ -171,14 +171,14 @@ def ffmpeg():
         '--enable-gpl','--enable-version3','--enable-libvpl','--enable-d3d11va','--enable-dxva2',
         '--enable-ffnvcodec','--enable-nvenc','--enable-nvdec','--enable-cuvid','--enable-amf',
         '--enable-libx264','--enable-libx265','--enable-libaom','--enable-libdav1d','--enable-libopus','--enable-libvorbis','--enable-zlib','--enable-schannel',
-        '--extra-cflags=-MD -ID:/ClypDatFfmpeg812/deps/include -DONEVPL_EXPERIMENTAL=1',
+        '--extra-cflags=-MD -ID:/ClypDatFfmpeg814/deps/include -DONEVPL_EXPERIMENTAL=1',
         '--extra-cxxflags=-MD -DONEVPL_EXPERIMENTAL=1',
-        '--extra-ldflags=-LIBPATH:D:/ClypDatFfmpeg812/deps/lib -Brepro','--pkg-config=pkgconf']
+        '--extra-ldflags=-LIBPATH:D:/ClypDatFfmpeg814/deps/lib -Brepro','--pkg-config=pkgconf']
     import shlex
-    script='export PKG_CONFIG_PATH=/d/ClypDatFfmpeg812/deps/lib/pkgconfig\n'
+    script='export PKG_CONFIG_PATH=/d/ClypDatFfmpeg814/deps/lib/pkgconfig\n'
     if '--resume' not in sys.argv:
         script+=' '.join(shlex.quote(x) for x in configure)+'\n'
-    script+='make -r -j8 REVISION=8.1.2\nmake -r REVISION=8.1.2 install\n'
+    script+='make -r -j8 REVISION=8.1.4\nmake -r REVISION=8.1.4 install\n'
     (ROOT/'configure-command.json').write_text(json.dumps(configure,indent=2)+'\n')
     shell('ffmpeg-build',script,build)
     shutil.copy2(PREFIX/'bin/libvpl.dll',ROOT/'candidate/bin/libvpl.dll')

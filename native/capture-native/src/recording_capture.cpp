@@ -623,7 +623,7 @@ AVBufferRef* capture_create_qsv_frames(AVBufferRef* d3d11_device, int width, int
     fc->format = AV_PIX_FMT_QSV; fc->sw_format = AV_PIX_FMT_NV12; fc->width = width; fc->height = height;
     // A dynamic pool gives every surface its own D3D11 child texture; the
     // GpuProcessor caps it at the plan's capacity and prewarms all of it.
-    // FFmpeg 8.1.2's fixed QSV pool instead puts every child in one
+    // FFmpeg 8.1.4's fixed QSV pool instead puts every child in one
     // render-target array and hands MFX {array, MFX_INFINITE}, so every
     // surface would alias slice 0 (hwcontext_qsv.c qsv_init_child_ctx and
     // qsv_map_from). frame_type 0 makes D3D11 children

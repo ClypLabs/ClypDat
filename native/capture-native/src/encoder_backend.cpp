@@ -145,7 +145,7 @@ public:
     }
 };
 
-// FFmpeg 8.1.2 qsvenc.c drains at async_depth queued tasks. Real H.264 QSV
+// FFmpeg 8.1.4 qsvenc.c drains at async_depth queued tasks. Real H.264 QSV
 // needs one startup input before those tasks, so admission must allow N+1.
 // Inputs stay locked until their task completes. Input must be AV_PIX_FMT_QSV
 // frames; each packet buffer is BufferSizeInKB sized and never shrunk.

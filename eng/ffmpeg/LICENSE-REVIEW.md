@@ -4,7 +4,7 @@ This review applies to the candidate's explicit configure command, not to a gene
 
 | Component | Source / configuration | License and distribution requirements |
 |---|---|---|
-| FFmpeg 8.1.2 | requested commit; `--enable-gpl --enable-version3`, no `--enable-nonfree` | GPL-3.0-or-later, matching the existing Gyan packages and GPLv3 ClypDat. Distribute corresponding source, exact build instructions, license texts and notices with accessible matching source distribution. |
+| FFmpeg 8.1.4 | requested commit; `--enable-gpl --enable-version3`, no `--enable-nonfree` | GPL-3.0-or-later, matching the existing Gyan packages and GPLv3 ClypDat. Distribute corresponding source, exact build instructions, license texts and notices with accessible matching source distribution. |
 | x264 | pinned commit in source lock; static codec library inside avcodec | GPL-2.0-or-later. Include full source, COPYING and build instructions; combined FFmpeg remains GPLv3-or-later. |
 | x265 | upstream 4.1 tag, commit `1d117bed4747758b51bd2c124d738527e30392cb`; static codec library | GPL-2.0-or-later; same source/notice obligations. Upstream archive's x265Version.txt reports stale `4.0+1-6318f22`; tag/commit identity, not that generated banner, establishes source provenance. |
 | libaom | v3.13.1 commit `d772e334cc724105040382a977ebb10dfd393293`; static codec library | BSD-2-Clause and AOM Patent License 1.0; include LICENSE, PATENTS and relevant third-party notices. |

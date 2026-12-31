@@ -1,49 +1,49 @@
 {
   "schema": 1,
-  "package": "clypdat-ffmpeg-8.1.2-win64-shared-r3.zip",
-  "packageSha256": "064c2f354be3cd5ccdd17fc6a9026ca6ece27101b454394b8d4d56d55de4bec6",
-  "sourcePackage": "clypdat-ffmpeg-8.1.2-win64-shared-r3-sources.zip",
-  "sourceSha256": "03289ac6a72fa6bd825f4de2cab4781388e5704a0fa74846f53c5889ad13b499",
-  "ffmpegCommit": "38b88335f99e76ed89ff3c93f877fdefce736c13",
+  "package": "clypdat-ffmpeg-8.1.4-win64-shared-r4.zip",
+  "packageSha256": "6c66a90f8d23adba44be6fca38046dcf8dffc79db2bf1a91e9f444a83dd0b5e9",
+  "sourcePackage": "clypdat-ffmpeg-8.1.4-win64-shared-r4-sources.zip",
+  "sourceSha256": "8e6d40cd9d9d6b376ec619bae93f790ded141ec275b208644ad41b6ecc7ed592",
+  "ffmpegCommit": "b591b1fc0f69af869a2462963b96ef8aeeb456b6",
   "runtime": [
     {
       "file": "avcodec-62.dll",
-      "sha256": "bbb1412a41c9ef607b60d2eed052c7364de44f537e522beb5843e2f53b5c1558",
-      "bytes": 44424704
+      "sha256": "8cc6a386ff4613d0a0f8a45eac20eb70ac576e3be43329edffce75a7e14006b7",
+      "bytes": 44439552
     },
     {
       "file": "avdevice-62.dll",
-      "sha256": "2e760929bcc12883e3ef7be291b7c375b3f3d41bc542a6a66ad295b1c80b6964",
+      "sha256": "c4717349c781665fe40bd1a91e10a1f21e93e8f2bd3a96ec7ac3d0c410ddc486",
       "bytes": 74752
     },
     {
       "file": "avfilter-11.dll",
-      "sha256": "26a7a52a536c781e444a7ab55e198cabce618cb1e6f0e28f6aaeba696004e522",
-      "bytes": 4197376
+      "sha256": "b5ef53d9bf64275f428fb39d85e3eb304f324d712e6514a5976b7bd2453bb407",
+      "bytes": 4213760
     },
     {
       "file": "avformat-62.dll",
-      "sha256": "09c13e4ce9c4345af92e4017b726895e8fe7fcf5b6106811470823963b2d678d",
-      "bytes": 2569728
+      "sha256": "781d651ba4eec4209d7eaf42800a59304c30d3fdd242dcce95a321bc55a11e2a",
+      "bytes": 2583552
     },
     {
       "file": "avutil-60.dll",
-      "sha256": "260f480aeb328d68922982041efff43d65637fa6ab317d736846868206476d48",
-      "bytes": 914432
+      "sha256": "ec06b8e8059d7ea34b0fec47d1b689ac701e84dd4fae07e6be0bb8ae2c737891",
+      "bytes": 915456
     },
     {
       "file": "ffmpeg.exe",
-      "sha256": "fc5eb4fb4cbaceab6044bed9c98cbccb4bed586d998b0e898ff2624e206c7971",
+      "sha256": "b3ae6bd6fd3fd047ebe632a48d161f08c1b6f2bf341c211909cf2e768062b6c4",
       "bytes": 397312
     },
     {
       "file": "ffprobe.exe",
-      "sha256": "4fd5613773a1a005876df327f703dcca2be8a3f97d0fb0de0a9141a7b9be4a4b",
-      "bytes": 164864
+      "sha256": "c956057a21e40b623be3bd35a2bf9111f5093bfc6d091cdb3e939de8733de4aa",
+      "bytes": 164352
     },
     {
       "file": "libvpl.dll",
-      "sha256": "c09827d07bb721bce704c4d76725ef8bfc63dc4db50cfa28fba134a847eca7c6",
+      "sha256": "14b5c854513bac4a2e9625ce74391a1f7d40e4700ad1e55e8991a5d2cf99b775",
       "bytes": 311808
     },
     {
@@ -53,13 +53,13 @@
     },
     {
       "file": "swresample-6.dll",
-      "sha256": "c01076cbba63585760bdc7f62b331ff43facf6693d60a2c935362af655703567",
+      "sha256": "d182207831edddc27bc0dd9b20a39b1b34ee7c741dae1ab1d6a64e2492e122ac",
       "bytes": 128000
     },
     {
       "file": "swscale-9.dll",
-      "sha256": "ba8d36e8ab558dd96f3bdc445b9a93f087a250b4f15c67ba6e453bff0598ab5e",
-      "bytes": 1006592
+      "sha256": "9cf21ee88d98485b79bc18ac107507edd316023a7bb16ee0adf0d4225d24a332",
+      "bytes": 1019904
     },
     {
       "file": "VCRUNTIME140.dll",

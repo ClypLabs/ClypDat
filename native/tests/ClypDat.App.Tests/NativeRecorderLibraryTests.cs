@@ -16,11 +16,11 @@ public sealed class NativeRecorderLibraryTests
 
     private static uint Version(IntPtr handle, string export) => export switch
     {
-        "avutil_version" => 0x3c1a66,
-        "swresample_version" => 0x060366,
-        "swscale_version" => 0x090566,
-        "avcodec_version" => 0x3e1c66,
-        "avformat_version" => 0x3e0c66,
+        "avutil_version" => 0x3c1a68,
+        "swresample_version" => 0x060368,
+        "swscale_version" => 0x090568,
+        "avcodec_version" => 0x3e1c68,
+        "avformat_version" => 0x3e0c68,
         _ => throw new InvalidOperationException(export)
     };
 

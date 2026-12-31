@@ -24,11 +24,11 @@ internal static class NativeRecorderLibrary
             // swresample. All five must be verified before loading the engine.
             (string Name, string Export, uint Version)[] dependencies =
             [
-                ("avutil-60.dll", "avutil_version", PackVersion(60, 26, 102)),
-                ("swresample-6.dll", "swresample_version", PackVersion(6, 3, 102)),
-                ("swscale-9.dll", "swscale_version", PackVersion(9, 5, 102)),
-                ("avcodec-62.dll", "avcodec_version", PackVersion(62, 28, 102)),
-                ("avformat-62.dll", "avformat_version", PackVersion(62, 12, 102))
+                ("avutil-60.dll", "avutil_version", PackVersion(60, 26, 104)),
+                ("swresample-6.dll", "swresample_version", PackVersion(6, 3, 104)),
+                ("swscale-9.dll", "swscale_version", PackVersion(9, 5, 104)),
+                ("avcodec-62.dll", "avcodec_version", PackVersion(62, 28, 104)),
+                ("avformat-62.dll", "avformat_version", PackVersion(62, 12, 104))
             ];
             foreach (var dependency in dependencies)
             {

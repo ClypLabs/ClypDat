@@ -111,12 +111,12 @@ Release-note formatting uses Markdig by Alexandre Mutel, licensed under the
 - Project: https://github.com/xoofx/markdig
 - The BSD-2-Clause text is included in `licenses/Markdig-BSD-2-Clause.txt`.
 
-## FFmpeg 8.1.2 shared build (GPL-3.0-or-later)
+## FFmpeg 8.1.4 shared build (GPL-3.0-or-later)
 
-ClypDat distributes one coherent FFmpeg 8.1.2 shared package for the native recorder and bundled `ffmpeg.exe` / `ffprobe.exe`. Its FFmpeg source commit is `38b88335f99e76ed89ff3c93f877fdefce736c13`. The build recipe, locked dependencies and reproducibility instructions are in `eng/ffmpeg/`. The FFmpeg DLLs, command-line tools, matching SDK headers/import libraries and oneVPL dispatcher originate from the same accepted package.
+ClypDat distributes one coherent FFmpeg 8.1.4 shared package for the native recorder and bundled `ffmpeg.exe` / `ffprobe.exe`. Its FFmpeg source commit is `b591b1fc0f69af869a2462963b96ef8aeeb456b6`. The build recipe, locked dependencies and reproducibility instructions are in `eng/ffmpeg/`. The FFmpeg DLLs, command-line tools, matching SDK headers/import libraries and oneVPL dispatcher originate from the same accepted package.
 
-- Binary package SHA-256: `064c2f354be3cd5ccdd17fc6a9026ca6ece27101b454394b8d4d56d55de4bec6` (`clypdat-ffmpeg-8.1.2-win64-shared-r3.zip`).
-- Matching source package SHA-256: `03289ac6a72fa6bd825f4de2cab4781388e5704a0fa74846f53c5889ad13b499` (`clypdat-ffmpeg-8.1.2-win64-shared-r3-sources.zip`). The source ZIP is included in the repository under `eng/ffmpeg/artifacts/` and published alongside each release's installers.
+- Binary package SHA-256: `6c66a90f8d23adba44be6fca38046dcf8dffc79db2bf1a91e9f444a83dd0b5e9` (`clypdat-ffmpeg-8.1.4-win64-shared-r4.zip`).
+- Matching source package SHA-256: `8e6d40cd9d9d6b376ec619bae93f790ded141ec275b208644ad41b6ecc7ed592` (`clypdat-ffmpeg-8.1.4-win64-shared-r4-sources.zip`). The source ZIP is included in the repository under `eng/ffmpeg/artifacts/` and published alongside each release's installers.
 - The runtime's individual file hashes and sizes are in `native/vendor/ffmpeg/runtime-manifest.json`. Build and publish verification reject missing, changed or extra runtime files.
 - The build enables `--enable-gpl --enable-version3` and has no `--enable-nonfree`; the combined FFmpeg binaries are **GPL-3.0-or-later**, matching ClypDat's GPLv3 distribution. FFmpeg's original license texts and notices ship in `licenses/ffmpeg/`.
 - oneVPL **2.16.0** uses one imported `libvpl.dll` with consistent experimental ABI settings. Its MIT notice is `licenses/ffmpeg/onevpl/LICENSE`.

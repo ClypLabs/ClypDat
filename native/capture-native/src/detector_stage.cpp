@@ -108,7 +108,7 @@ int guarded_receive(SwsContext* scaler, unsigned start, unsigned rows) {
     __try { return sws_receive_slice(scaler, start, rows); }
     __except (GetExceptionCode() == EXCEPTION_ACCESS_VIOLATION ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) { return StrayAccess; }
 }
-// FFmpeg 8.1.2's sws_receive_slice offsets every destination plane by the
+// FFmpeg 8.1.4's sws_receive_slice offsets every destination plane by the
 // chroma row of slice_start, so luma lands at slice_start / 2. Mode 1 moves
 // the luma pointer to compensate; mode 0 is a build that offsets luma by the
 // full row.

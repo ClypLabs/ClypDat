@@ -16,9 +16,9 @@ function Get-FileSha256([string]$Path) {
 $vendor = Join-Path $PSScriptRoot '../native/vendor/ffmpeg'
 $manifestPath = Join-Path $vendor 'runtime-manifest.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-if ($manifest.schema -ne 1 -or $manifest.packageSha256 -cne '064c2f354be3cd5ccdd17fc6a9026ca6ece27101b454394b8d4d56d55de4bec6' -or
-    $manifest.sourceSha256 -cne '03289ac6a72fa6bd825f4de2cab4781388e5704a0fa74846f53c5889ad13b499') {
-    throw 'FFmpeg runtime manifest is not the accepted deterministic r3 package.'
+if ($manifest.schema -ne 1 -or $manifest.packageSha256 -cne '6c66a90f8d23adba44be6fca38046dcf8dffc79db2bf1a91e9f444a83dd0b5e9' -or
+    $manifest.sourceSha256 -cne '8e6d40cd9d9d6b376ec619bae93f790ded141ec275b208644ad41b6ecc7ed592') {
+    throw 'FFmpeg runtime manifest is not the accepted deterministic r4 package.'
 }
 $expected = @($manifest.runtime)
 if ($expected.Count -ne 13 -or @($expected.file | Select-Object -Unique).Count -ne 13) { throw 'FFmpeg runtime manifest is incomplete or duplicated.' }

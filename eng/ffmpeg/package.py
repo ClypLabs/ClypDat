@@ -79,7 +79,7 @@ def write_manifest():
     (P/'SHA256SUMS').write_text(''.join(f"{x['sha256']}  {x['path']}\n" for x in data))
 
 def archive():
-    name='clypdat-ffmpeg-8.1.2-win64-shared-r3'
+    name='clypdat-ffmpeg-8.1.4-win64-shared-r4'
     for suffix,files in [('',[(p,name+'/'+p.relative_to(P).as_posix()) for p in P.rglob('*') if p.is_file()]),
                          ('-sources',[(R/'downloads'/x['file'],'downloads/'+x['file']) for x in json.loads((R/'sources.lock.json').read_text()) if x['name'] not in ('make','pkgconf','cmake-compat','nasm-compat','nasm','meson','amf','llvm-aom')])]:
         if suffix:

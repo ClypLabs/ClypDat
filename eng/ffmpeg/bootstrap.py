@@ -46,8 +46,8 @@ def acquire(root,item):
 
 def main():
     root=pathlib.Path(sys.argv[1]).resolve()
-    junction=pathlib.Path('D:/ClypDatFfmpeg812')
-    if root.exists() or junction.exists():raise RuntimeError('Fresh staging and unoccupied D:/ClypDatFfmpeg812 required')
+    junction=pathlib.Path('D:/ClypDatFfmpeg814')
+    if root.exists() or junction.exists():raise RuntimeError('Fresh staging and unoccupied D:/ClypDatFfmpeg814 required')
     root.mkdir(parents=True)
     for directory in ('downloads','sources','tools','build-temp'):(root/directory).mkdir()
     for file in ('sources.lock.json','toolchain.lock.json','build-candidate.py','bootstrap.py','BUILD.md','LICENSE-REVIEW.md','package.py'):
@@ -57,7 +57,7 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:list(pool.map(lambda item:acquire(root,item),items))
     env=os.environ.copy();env['CLYPDAT_BUILD_TARGET']=str(root)
     subprocess.run(['powershell.exe','-NoProfile','-Command',
-        "New-Item -ItemType Junction -Path 'D:/ClypDatFfmpeg812' -Target $env:CLYPDAT_BUILD_TARGET | Out-Null"],env=env,check=True)
+        "New-Item -ItemType Junction -Path 'D:/ClypDatFfmpeg814' -Target $env:CLYPDAT_BUILD_TARGET | Out-Null"],env=env,check=True)
     # Retained until explicitly removed after inspection; do not delete evidence.
     subprocess.run([sys.executable,str(root/'build-candidate.py'),'deps','ffmpeg'],check=True,cwd=root)
     subprocess.run([sys.executable,str(root/'package.py')],check=True,cwd=root)
