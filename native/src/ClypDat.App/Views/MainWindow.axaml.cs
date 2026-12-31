@@ -1273,11 +1273,24 @@ public sealed partial class MainWindow : Window
     {
         foreach (var path in paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray())
         {
-            if (ViewModel is { IsEditorVisible: true } model &&
-                string.Equals(model.SelectedVideoPath, path, StringComparison.OrdinalIgnoreCase)) continue;
             var warmups = CancelEditorHoverWarmupsFor(path);
+            // Not gated on IsEditorVisible: Settings and Help hide the editor
+            // but return to SelectedVideoPath when closed.
+            if (string.Equals(ViewModel?.SelectedVideoPath, path, StringComparison.OrdinalIgnoreCase))
+                CloseEditorForDelete();
             await UnloadEditorSessionsAsync(path, warmups);
         }
+    }
+
+    private void CloseEditorForDelete()
+    {
+        // Tear playback down BEFORE the delete. CloseEditor only flips ViewModel
+        // flags: audio plays from an in-memory cache and would keep going, and
+        // libvlc holds the file without FILE_SHARE_DELETE, so File.Delete fails.
+        // Synchronous because a Background stop has no ordering against the delete.
+        StopEditorPlayback(stopMode: PlaybackStopMode.Synchronous);
+        _playback?.UnloadMedia();
+        ViewModel?.CloseEditor(refreshLibraryCard: false);
     }
 
     private async Task ProcessSavedClipAsync(string path, string? saveId = null, bool retry = false)
@@ -4168,15 +4181,25 @@ public sealed partial class MainWindow : Window
         var selected = ChosenNewClips();
         if (!await ConfirmDeleteAsync(selected.Select(entry => entry.Clip).ToArray())) return;
 
-        _clipHoverPreview.Stop("new clips deleted");
-        await ReleaseClipsFromEditorAsync(selected.Select(entry => entry.Path));
-        foreach (var entry in selected)
+        string? failure = null;
+        try
         {
-            _sessionNewClipPaths.RemoveAll(path => string.Equals(path, entry.Path, StringComparison.OrdinalIgnoreCase));
-            await ViewModel.DeleteClipAsync(entry.Clip);
+            _clipHoverPreview.Stop("new clips deleted");
+            await ReleaseClipsFromEditorAsync(selected.Select(entry => entry.Path));
+            foreach (var entry in selected)
+            {
+                await ViewModel.DeleteClipAsync(entry.Clip);
+                _sessionNewClipPaths.RemoveAll(path => string.Equals(path, entry.Path, StringComparison.OrdinalIgnoreCase));
+            }
+        }
+        catch (Exception error)
+        {
+            AppLog.Error("New Clips delete failed", error);
+            failure = error.Message;
         }
         // Rebuild around whatever survived - or close, when nothing did.
         ShowNewClipsDialog(_currentNewClipsEntries.Select(entry => entry.Path).ToList());
+        if (failure is not null) await ShowMessageAsync("Delete failed", failure);
     }
 
     private async void NewClipsViewAllButton_OnClick(object? sender, RoutedEventArgs e)
@@ -7831,27 +7854,8 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            // Tear the playback session down BEFORE deleting, not after. The comment
-            // that used to be here said as much, but CloseEditor only flips ViewModel
-            // flags - it never touched the session. Two things followed from that:
-            //
-            //   The audio kept playing. Editor sound is not libvlc (the media is opened
-            //   ":no-audio" and the player is muted); it comes from a NAudio WasapiOut
-            //   fed by ChunkedAudioReaders serving PCM out of an in-memory cache, so
-            //   deleting the file could not stop it. Nothing called Stop().
-            //
-            //   The delete failed. libvlc still held the file open without
-            //   FILE_SHARE_DELETE, so File.Delete hit a sharing violation, retried for
-            //   about a second, and threw "Delete failed" while the clip stayed put.
-            //
-            // StopEditorPlayback first (it detaches EditorVideoView.MediaPlayer), then
-            // UnloadMedia to actually release the file. Synchronous, not Background:
-            // Background hands the stop to a worker with no ordering, which would race
-            // the delete below. The brief UI stall is fine here - a modal just closed.
             _clipHoverPreview.Stop("clip deleted");
-            StopEditorPlayback(stopMode: PlaybackStopMode.Synchronous);
-            _playback?.UnloadMedia();
-            ViewModel.CloseEditor(refreshLibraryCard: false);
+            CloseEditorForDelete();
             await ViewModel.DeleteClipAsync(clip);
         }
         catch (Exception error)
@@ -8807,6 +8811,7 @@ public sealed partial class MainWindow : Window
         {
             try
             {
+                await ReleaseClipsFromEditorAsync([clip.Path]);
                 await ViewModel.DeleteClipAsync(clip);
             }
             catch (Exception error)
